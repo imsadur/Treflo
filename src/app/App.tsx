@@ -16,10 +16,15 @@ import {
   Smartphone, FileBarChart, PieChart as PieChartIcon,
   CheckSquare, Banknote, Activity, Shield, Mail, Phone,
   MapPin, Calendar, RefreshCw, QrCode as QrCodeIcon,
-  Zap, Package, Star, Archive,
+  Zap, Package, Star, Archive, WalletCards,
   ArrowDownToLine, Bot, Send, Trash2, Upload, Server,
   Network, Webhook, AlertCircle, Check, ArrowLeft, ArrowUpDown,
+  PanelRightOpen,
 } from "lucide-react";
+import trefloPayDarkLogo from "../../trefloPayLogo.svg";
+import trefloPayLightLogo from "../../trefloPayLogo_LM.svg";
+import { SettingsPage as SettingsExperiencePage, type SettingsView } from "./settings/SettingsPage";
+import { OnOffRampPage } from "./onramp/OnOffRampPage";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THEME CONTEXT
@@ -29,30 +34,39 @@ const ThemeCtx = createContext({ isDark: true });
 const useTheme = () => useContext(ThemeCtx);
 
 const LIGHT_VARS: Record<string, string> = {
-  "--background":            "#F4F5FA",
-  "--foreground":            "#111827",
+  "--background":            "#F7F8FA",
+  "--foreground":            "#171A21",
   "--card":                  "#FFFFFF",
-  "--card-foreground":       "#111827",
+  "--card-foreground":       "#171A21",
   "--popover":               "#FFFFFF",
-  "--popover-foreground":    "#111827",
-  "--primary":               "#6366F1",
+  "--popover-foreground":    "#171A21",
+  "--primary":               "#5B5CE2",
   "--primary-foreground":    "#FFFFFF",
-  "--secondary":             "#EDEEF6",
-  "--secondary-foreground":  "#111827",
-  "--muted":                 "#EDEEF6",
-  "--muted-foreground":      "#6B7280",
-  "--accent":                "#6366F1",
+  "--secondary":             "#F1F3F6",
+  "--secondary-foreground":  "#171A21",
+  "--muted":                 "#F1F3F6",
+  "--muted-foreground":      "#667085",
+  "--accent":                "#5B5CE2",
   "--accent-foreground":     "#FFFFFF",
   "--destructive":           "#EF4444",
   "--destructive-foreground":"#FFFFFF",
-  "--border":                "rgba(0,0,0,0.08)",
-  "--ring":                  "#6366F1",
-  "--input":                 "rgba(0,0,0,0.04)",
-  "--input-background":      "rgba(0,0,0,0.04)",
+  "--border":                "#E1E5EA",
+  "--ring":                  "#5B5CE2",
+  "--brand":                 "#5B5CE2",
+  "--brand-hover":           "#7677EB",
+  "--brand-strong":          "#494AC8",
+  "--link":                  "#4F5BD5",
+  "--table-header":          "#F7F8FA",
+  "--row-hover":             "rgba(23,26,33,0.025)",
+  "--input":                 "#C9D0D8",
+  "--input-background":      "#FFFFFF",
   "--sidebar":               "#FFFFFF",
-  "--sidebar-foreground":    "#111827",
-  "--sidebar-border":        "rgba(0,0,0,0.08)",
-  "--sidebar-ring":          "#6366F1",
+  "--sidebar-foreground":    "#171A21",
+  "--sidebar-primary":       "#5B5CE2",
+  "--sidebar-accent":        "rgba(91,92,226,0.08)",
+  "--sidebar-accent-foreground":"#494AC8",
+  "--sidebar-border":        "#E1E5EA",
+  "--sidebar-ring":          "#5B5CE2",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -60,54 +74,57 @@ const LIGHT_VARS: Record<string, string> = {
 // ─────────────────────────────────────────────────────────────────────────────
 
 type PageId =
-  | "dashboard" | "wallet" | "wallet-add-money" | "payin" | "payments" | "transactions" | "customers"
+  | "dashboard" | "wallet" | "wallet-add-money" | "on-off-ramp" | "payin" | "payments" | "transactions" | "customers"
   | "payment-links" | "qr-payments" | "bulk-payout" | "bulk-payout-new" | "bulk-payout-detail" | "refunds"
   | "settlements" | "payouts" | "reports" | "report-detail" | "analytics"
   | "api-keys" | "webhooks-ip" | "developers"
-  | "team" | "settings";
+  | "team" | "settings" | "help";
 
-const NAV_GROUPS = [
+type NavLeaf = {
+  id: PageId;
+  label: string;
+  Icon: typeof LayoutDashboard;
+  badge?: number;
+};
+
+type NavParent = {
+  id: "payments-menu";
+  label: string;
+  Icon: typeof LayoutDashboard;
+  children: NavLeaf[];
+};
+
+const NAV_GROUPS: Array<{ label?: string; items: Array<NavLeaf | NavParent> }> = [
   {
     items: [
       { id: "dashboard"    as PageId, label: "Dashboard",      Icon: LayoutDashboard },
       { id: "wallet"       as PageId, label: "Wallet",          Icon: Wallet          },
+      { id: "on-off-ramp"  as PageId, label: "On / Off Ramp",  Icon: ArrowLeftRight  },
+      { id: "bulk-payout"  as PageId, label: "Bulk Payout",    Icon: Banknote        },
       { id: "payin"        as PageId, label: "Payin",           Icon: ArrowDownToLine },
-      { id: "payments"     as PageId, label: "Payments",        Icon: CreditCard,       badge: 4 },
-      { id: "transactions" as PageId, label: "Transactions",    Icon: ArrowLeftRight },
+      { id: "payouts"      as PageId, label: "Payouts",         Icon: ArrowDownCircle },
+      {
+        id: "payments-menu",
+        label: "Payments",
+        Icon: CreditCard,
+        children: [
+          { id: "payments", label: "Payment", Icon: CreditCard, badge: 4 },
+          { id: "payment-links", label: "Payment Links", Icon: Link },
+          { id: "refunds", label: "Refunds", Icon: RotateCcw, badge: 2 },
+          { id: "settlements", label: "Settlements", Icon: Layers },
+          { id: "qr-payments", label: "QR Payments", Icon: QrCode },
+        ],
+      },
       { id: "customers"    as PageId, label: "Customers",       Icon: Users },
     ],
   },
   {
-    label: "Commerce",
+    label: "Reports & Settings",
     items: [
-      { id: "payment-links" as PageId, label: "Payment Links",  Icon: Link },
-      { id: "qr-payments"   as PageId, label: "QR Payments",    Icon: QrCode },
-      { id: "bulk-payout"   as PageId, label: "Bulk Payout",    Icon: Banknote },
-      { id: "refunds"       as PageId, label: "Refunds",        Icon: RotateCcw, badge: 2 },
-    ],
-  },
-  {
-    label: "Finance",
-    items: [
-      { id: "settlements" as PageId, label: "Settlements", Icon: Layers          },
-      { id: "payouts"     as PageId, label: "Payouts",     Icon: ArrowDownCircle },
-      { id: "reports"     as PageId, label: "Reports",     Icon: FileText         },
-      { id: "analytics"   as PageId, label: "Analytics",   Icon: BarChart2        },
-    ],
-  },
-  {
-    label: "Developer",
-    items: [
-      { id: "api-keys"     as PageId, label: "API Keys",                Icon: Key     },
-      { id: "webhooks-ip"  as PageId, label: "Webhooks & IP Whitelist", Icon: Globe   },
-      { id: "developers"   as PageId, label: "Developers",              Icon: Code2   },
-    ],
-  },
-  {
-    label: "Admin",
-    items: [
-      { id: "team"     as PageId, label: "Team Members", Icon: UserPlus },
-      { id: "settings" as PageId, label: "Settings",     Icon: Settings },
+      { id: "transactions" as PageId, label: "Transactions", Icon: ArrowLeftRight },
+      { id: "reports"      as PageId, label: "Reports",      Icon: FileText       },
+      { id: "analytics"    as PageId, label: "Analytics",    Icon: BarChart2      },
+      { id: "settings" as PageId, label: "Settings", Icon: Settings },
     ],
   },
 ];
@@ -192,11 +209,11 @@ const TEAM_MEMBERS = [
 ];
 
 const PAYMENT_LINKS = [
-  { id: "pl_001", title: "Pro Plan Annual",   url: "dexopay.link/acme/pro-annual",   amount: 89900, status: "active",  paid: 47,  views: 312 },
-  { id: "pl_002", title: "Starter Onboarding",url: "dexopay.link/acme/starter",      amount: 14900, status: "active",  paid: 132, views: 891 },
-  { id: "pl_003", title: "Custom Integration", url: "dexopay.link/acme/enterprise",  amount: null,  status: "active",  paid: 8,   views: 94  },
-  { id: "pl_004", title: "Workshop Dec 2025",  url: "dexopay.link/acme/workshop-dec",amount: 4999,  status: "expired", paid: 28,  views: 210 },
-  { id: "pl_005", title: "Consultation Call",  url: "dexopay.link/acme/consult",     amount: 2500,  status: "paused",  paid: 12,  views: 78  },
+  { id: "pl_001", title: "Pro Plan Annual",   url: "treflopay.link/acme/pro-annual",   amount: 89900, status: "active",  paid: 47,  views: 312 },
+  { id: "pl_002", title: "Starter Onboarding",url: "treflopay.link/acme/starter",      amount: 14900, status: "active",  paid: 132, views: 891 },
+  { id: "pl_003", title: "Custom Integration", url: "treflopay.link/acme/enterprise",  amount: null,  status: "active",  paid: 8,   views: 94  },
+  { id: "pl_004", title: "Workshop Dec 2025",  url: "treflopay.link/acme/workshop-dec",amount: 4999,  status: "expired", paid: 28,  views: 210 },
+  { id: "pl_005", title: "Consultation Call",  url: "treflopay.link/acme/consult",     amount: 2500,  status: "paused",  paid: 12,  views: 78  },
 ];
 
 const WEBHOOK_EVENTS = [
@@ -225,7 +242,7 @@ const BULK_BATCHES = [
 ];
 
 const WEBHOOK_ENDPOINTS = [
-  { id: "wh_001", url: "https://api.ardourlabs.io/webhooks/dexopay", events: ["payment.succeeded","payment.failed","payout.created"], status: "active",   successRate: 99.2, lastDelivery: "14:23:41" },
+  { id: "wh_001", url: "https://api.ardourlabs.io/webhooks/treflopay", events: ["payment.succeeded","payment.failed","payout.created"], status: "active",   successRate: 99.2, lastDelivery: "14:23:41" },
   { id: "wh_002", url: "https://hooks.slack.com/services/T02KK/B04ML/xyz", events: ["payment.failed","dispute.opened"], status: "active", successRate: 97.8, lastDelivery: "12:44:18" },
   { id: "wh_003", url: "https://staging.ardourlabs.io/webhook-test", events: ["*"], status: "inactive", successRate: 82.4, lastDelivery: "Jul 8, 12:01" },
 ];
@@ -330,7 +347,7 @@ function TxStatus({ status }: { status: string }) {
   };
   const l: Record<string, string> = { success: "Success", pending: "Pending", failed: "Failed", refunded: "Refunded" };
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${m[status] ?? m.pending}`}>
+    <span className={`status-tag ${m[status] ?? m.pending}`}>
       <span className="w-1.5 h-1.5 rounded-full bg-current" />
       {l[status] ?? status}
     </span>
@@ -357,26 +374,15 @@ function SettleStatus({ status }: { status: string }) {
   };
   const l: Record<string, string> = { paid: "Paid", in_transit: "In Transit" };
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${m[status] ?? "text-muted-foreground border-border"}`}>
+    <span className={`status-tag ${m[status] ?? "text-muted-foreground bg-muted border-border"}`}>
       {l[status] ?? status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   );
 }
 
 function MethodTag({ method }: { method: string }) {
-  const m: Record<string, string> = {
-    "UPI":         "text-violet-500 bg-violet-500/10 border-violet-500/20",
-    "Credit Card": "text-sky-500 bg-sky-500/10 border-sky-500/20",
-    "Debit Card":  "text-indigo-500 bg-indigo-500/10 border-indigo-500/20",
-    "Net Banking": "text-teal-500 bg-teal-500/10 border-teal-500/20",
-    "Wallet":      "text-orange-500 bg-orange-500/10 border-orange-500/20",
-    "EMI":         "text-purple-500 bg-purple-500/10 border-purple-500/20",
-    "NEFT":        "text-blue-500 bg-blue-500/10 border-blue-500/20",
-    "IMPS":        "text-cyan-500 bg-cyan-500/10 border-cyan-500/20",
-    "RTGS":        "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
-  };
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${m[method] ?? "text-muted-foreground border-border"}`}>
+    <span className="status-tag border-indigo-500/20 bg-indigo-500/10 text-indigo-500">
       {method}
     </span>
   );
@@ -403,16 +409,16 @@ function PageLayout({ title, subtitle, actions, children, onBack }: {
 }) {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="flex items-center justify-between px-8 py-[18px] border-b border-border flex-shrink-0 bg-background">
+      <div className="flex items-center justify-between border-b border-border bg-background px-6 py-4 lg:px-8">
         <div className="flex items-center gap-2.5">
           {onBack && <button onClick={onBack} aria-label="Back to reports" className="w-8 h-8 -ml-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted flex items-center justify-center transition-colors"><ArrowLeft size={18}/></button>}
-          <div><h1 className="text-[17px] font-bold text-foreground leading-tight" style={{ fontFamily: "'Outfit',sans-serif" }}>{title}</h1>
-          {subtitle && <p className="text-[12px] text-muted-foreground mt-0.5">{subtitle}</p>}
+          <div><h1 className="text-[20px] font-semibold leading-tight text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>{title}</h1>
+          {subtitle && <p className="mt-1 text-[12px] text-muted-foreground">{subtitle}</p>}
           </div>
         </div>
         <div className="flex items-center gap-2">{actions}</div>
       </div>
-      <div className="flex-1 overflow-y-auto p-8 space-y-6 bg-background" style={{ scrollbarWidth: "thin" }}>
+      <div className="flex-1 space-y-6 overflow-y-auto bg-background p-6 lg:p-8" style={{ scrollbarWidth: "thin" }}>
         {children}
       </div>
     </div>
@@ -426,10 +432,10 @@ function Btn({ children, variant = "primary", onClick, size = "md", disabled }: 
   size?: "sm" | "md";
   disabled?: boolean;
 }) {
-  const base = "inline-flex items-center gap-1.5 font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
-  const sz = size === "sm" ? "px-3 py-1.5 text-[12px]" : "px-4 py-2 text-[13px]";
+  const base = "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  const sz = size === "sm" ? "h-8 px-3 text-[11px]" : "h-9 px-4 text-[12px]";
   const v = {
-    primary:   "bg-indigo-500 text-white hover:bg-indigo-400 shadow-sm shadow-indigo-500/20",
+    primary:   "bg-indigo-500 text-white hover:bg-indigo-400 shadow-sm",
     secondary: "bg-card text-foreground border border-border hover:border-border/80",
     ghost:     "text-muted-foreground hover:text-foreground hover:bg-muted",
     danger:    "bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500/20",
@@ -449,7 +455,7 @@ function DataTable({ cols, rows }: { cols: string[]; rows: React.ReactNode[][] }
           <thead>
             <tr className="border-b border-border bg-muted/40">
               {cols.map(c => (
-                <th key={c} className="text-left text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground px-5 py-3">{c}</th>
+                <th key={c} className="text-left">{c}</th>
               ))}
               <th className="w-10" />
             </tr>
@@ -458,7 +464,7 @@ function DataTable({ cols, rows }: { cols: string[]; rows: React.ReactNode[][] }
             {rows.map((row, i) => (
               <tr key={i} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors group">
                 {row.map((cell, j) => (
-                  <td key={j} className="px-5 py-3.5 text-[13px] text-foreground">{cell}</td>
+                  <td key={j}>{cell}</td>
                 ))}
                 <td className="px-3 py-3.5">
                   <button className="opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground">
@@ -506,7 +512,7 @@ function KPICard({ id, label, value, trend, positive, Icon, iconColor, iconBg, c
         </div>
       </div>
       <div>
-        <p className="text-[22px] font-bold text-foreground leading-none mb-1" style={{ fontFamily: "'Outfit',sans-serif" }}>{value}</p>
+        <p className="text-[22px] font-bold text-foreground leading-none mb-1" style={{ fontFamily: "'Geist',sans-serif" }}>{value}</p>
         <p className="text-[11px] text-muted-foreground">{label}</p>
       </div>
       <p className="text-[11px] text-muted-foreground border-t border-border pt-2.5">{comparison}</p>
@@ -527,77 +533,82 @@ const PAYOUT_TXN = [
   { id:"PO-8837", customer:"Ananya Singh",    email:"a.singh@fin.co",   amount:5200,   method:"UPI",   status:"failed",  date:"Jul 12",         gateway:"PayU",       settlement:"failed"   },
 ];
 
-function DashboardTransactionWidget({ onViewAll }: { onViewAll?: () => void }) {
+type DashboardTransactionTab = "payin" | "payout";
+
+function DashboardTransactionWidget({ onViewAll }: { onViewAll?: (tab: DashboardTransactionTab) => void }) {
   const [tab, setTab] = useState<"payin"|"payout">("payin");
-  const { isDark } = useTheme();
   const rows = tab === "payin" ? TRANSACTIONS.slice(0,5) : PAYOUT_TXN.slice(0,5);
 
   return (
-    <div className="bg-card border border-border rounded-2xl overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-        <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Recent Transactions</p>
+    <section className="space-y-3">
+      <div className="flex items-center justify-between px-0.5">
+        <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Recent Transactions</p>
         <button
-          onClick={onViewAll}
+          onClick={() => onViewAll?.(tab)}
           className="text-[12px] font-semibold text-indigo-500 hover:text-indigo-400 flex items-center gap-1 transition-colors"
         >
           View all <ChevronRight size={13}/>
         </button>
       </div>
 
-      {/* Tabs */}
-      <div className="px-6 pt-3.5 pb-0 border-b border-border flex items-center gap-1">
-        {(["payin","payout"] as const).map(t => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 text-[12.5px] font-semibold rounded-t-lg border-b-2 transition-all -mb-px ${
-              tab === t
-                ? "border-indigo-500 text-indigo-500 bg-indigo-500/5"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {t === "payin" ? "Pay In" : "Pay Out"}
-          </button>
-        ))}
-      </div>
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+        {/* Tabs */}
+        <div className="px-5 flex items-center gap-1 border-b border-border" role="tablist" aria-label="Recent transaction type">
+          {(["payin","payout"] as const).map(t => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold transition-colors -mb-px ${
+                tab === t
+                  ? "border-indigo-500 text-indigo-500"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t === "payin" ? "Payin" : "Payouts"}
+            </button>
+          ))}
+        </div>
 
-      {/* Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full" style={{minWidth:780}}>
-          <thead>
-            <tr className="border-b border-border bg-muted/30">
-              {["Transaction ID","Customer","Amount","Method","Status","Date","Gateway"].map(h => (
-                <th key={h} className="text-left text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground px-5 py-3">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(tx => (
-              <tr key={tx.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors group">
-                <td className="px-5 py-3.5">
-                  <span className="text-[11px] text-indigo-500 font-medium" style={{fontFamily:"'JetBrains Mono',monospace"}}>{tx.id}</span>
-                </td>
-                <td className="px-5 py-3.5">
-                  <div className="flex items-center gap-2.5">
-                    <AvatarBadge initials={tx.customer.split(" ").map((n:string) => n[0]).join("").slice(0,2)} seed={tx.customer.charCodeAt(0)} />
-                    <div>
-                      <p className="text-[12.5px] font-medium text-foreground">{tx.customer}</p>
-                      <p className="text-[10px] text-muted-foreground">{tx.email}</p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-5 py-3.5 text-[13px] font-bold text-foreground tabular-nums" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(tx.amount)}</td>
-                <td className="px-5 py-3.5"><MethodTag method={tx.method} /></td>
-                <td className="px-5 py-3.5"><TxStatus status={tx.status} /></td>
-                <td className="px-5 py-3.5 text-[12px] text-muted-foreground whitespace-nowrap">{tx.date}</td>
-                <td className="px-5 py-3.5 text-[12px] text-foreground/70 font-medium">{tx.gateway}</td>
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full" style={{minWidth:780}}>
+            <thead>
+              <tr className="border-b border-border bg-muted/30">
+                {["Transaction ID","Customer","Amount","Method","Status","Date","Gateway"].map(h => (
+                  <th key={h} className="text-left text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground px-5 py-3">{h}</th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map(tx => (
+                <tr key={tx.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors group">
+                  <td className="px-5 py-3.5">
+                    <span className="text-[11px] text-indigo-500 font-medium" style={{fontFamily:"'Geist Mono',monospace"}}>{tx.id}</span>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <AvatarBadge initials={tx.customer.split(" ").map((n:string) => n[0]).join("").slice(0,2)} seed={tx.customer.charCodeAt(0)} />
+                      <div>
+                        <p className="text-[12.5px] font-medium text-foreground">{tx.customer}</p>
+                        <p className="text-[10px] text-muted-foreground">{tx.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5 text-[13px] font-bold text-foreground tabular-nums" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(tx.amount)}</td>
+                  <td className="px-5 py-3.5"><MethodTag method={tx.method} /></td>
+                  <td className="px-5 py-3.5"><TxStatus status={tx.status} /></td>
+                  <td className="px-5 py-3.5 text-[12px] text-muted-foreground whitespace-nowrap">{tx.date}</td>
+                  <td className="px-5 py-3.5 text-[12px] text-foreground/70 font-medium">{tx.gateway}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -617,7 +628,7 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
     <div className="bg-card border border-border rounded-2xl overflow-hidden">
       <div className="flex items-center justify-between px-6 py-4 border-b border-border">
         <div>
-          <p className="text-[15px] font-bold text-foreground" style={{ fontFamily: "'Outfit',sans-serif" }}>Recent Transactions</p>
+          <p className="text-[15px] font-bold text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>Recent Transactions</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">Showing {filtered.length} of {TRANSACTIONS.length} · Updated just now</p>
         </div>
         <div className="flex items-center gap-2">
@@ -628,7 +639,7 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search…"
-                className="pl-8 pr-3 py-1.5 bg-muted border border-border rounded-lg text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 w-44"
+                className="pl-8 pr-3 py-1.5 bg-muted border border-border rounded-lg text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 w-44"
               />
             </div>
           )}
@@ -661,7 +672,7 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
             {filtered.map(tx => (
               <tr key={tx.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors group">
                 <td className="px-5 py-3.5">
-                  <span className="text-[11px] text-indigo-500 font-medium" style={{ fontFamily: "'JetBrains Mono',monospace" }}>{tx.id}</span>
+                  <span className="text-[11px] text-indigo-500 font-medium" style={{ fontFamily: "'Geist Mono',monospace" }}>{tx.id}</span>
                 </td>
                 <td className="px-5 py-3.5">
                   <div className="flex items-center gap-2.5">
@@ -672,7 +683,7 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
                     </div>
                   </div>
                 </td>
-                <td className="px-5 py-3.5 text-[13px] font-bold text-foreground tabular-nums" style={{ fontFamily: "'JetBrains Mono',monospace" }}>{fmtINR(tx.amount)}</td>
+                <td className="px-5 py-3.5 text-[13px] font-bold text-foreground tabular-nums" style={{ fontFamily: "'Geist Mono',monospace" }}>{fmtINR(tx.amount)}</td>
                 <td className="px-5 py-3.5"><MethodTag method={tx.method} /></td>
                 <td className="px-5 py-3.5"><TxStatus status={tx.status} /></td>
                 <td className="px-5 py-3.5 text-[12px] text-muted-foreground whitespace-nowrap">{tx.date}</td>
@@ -773,7 +784,7 @@ function LegacyWalletPage() {
           <div className="relative p-7 flex items-start justify-between gap-6">
             <div>
               <p className="text-indigo-200 text-[11px] font-semibold uppercase tracking-[0.12em] mb-2">Available Balance</p>
-              <p className="text-white text-[44px] font-black leading-none mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>₹12,45,250</p>
+              <p className="text-white text-[44px] font-black leading-none mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>₹12,45,250</p>
               <div className="flex items-center gap-4 mt-3">
                 <div className="bg-white/10 border border-white/20 rounded-xl px-3.5 py-2">
                   <p className="text-indigo-200 text-[10px] uppercase tracking-wider mb-0.5">Daily Limit</p>
@@ -824,9 +835,9 @@ function LegacyWalletPage() {
             <div className="absolute top-0 right-0 w-24 h-24 rounded-full opacity-10" style={{ background:"radial-gradient(circle, #ef4444, transparent)", transform:"translate(30%,-30%)" }}/>
             <div className="flex items-center justify-between mb-3">
               <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Total Spent</p>
-              <span className="text-[10px] font-bold text-rose-500 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-full">This Month</span>
+              <span className="status-tag border-rose-500/20 bg-rose-500/10 text-rose-500">This Month</span>
             </div>
-            <p className="text-[28px] font-black text-foreground mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>₹4,16,300</p>
+            <p className="text-[28px] font-black text-foreground mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>₹4,16,300</p>
             <div className="flex items-center gap-1.5 text-[11px]">
               <ArrowUpRight size={12} className="text-rose-500"/>
               <span className="text-rose-500 font-semibold">+18.4%</span>
@@ -843,9 +854,9 @@ function LegacyWalletPage() {
             <div className="absolute top-0 right-0 w-24 h-24 rounded-full opacity-10" style={{ background:"radial-gradient(circle, #10b981, transparent)", transform:"translate(30%,-30%)" }}/>
             <div className="flex items-center justify-between mb-3">
               <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Total Loaded</p>
-              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">This Month</span>
+              <span className="status-tag border-emerald-500/20 bg-emerald-500/10 text-emerald-600">This Month</span>
             </div>
-            <p className="text-[28px] font-black text-foreground mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>₹18,50,000</p>
+            <p className="text-[28px] font-black text-foreground mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>₹18,50,000</p>
             <div className="flex items-center gap-1.5 text-[11px]">
               <ArrowUpRight size={12} className="text-emerald-500"/>
               <span className="text-emerald-500 font-semibold">+32.1%</span>
@@ -863,13 +874,13 @@ function LegacyWalletPage() {
             <div className="flex items-center justify-between mb-3">
               <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Pending Loads</p>
               {LOAD_REQUESTS.filter(r=>r.status==="processing"||r.status==="pending").length > 0 && (
-                <span className="text-[10px] font-bold text-amber-600 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <span className="status-tag border-amber-500/20 bg-amber-500/10 text-amber-600">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse inline-block"/>
                   In Transit
                 </span>
               )}
             </div>
-            <p className="text-[28px] font-black text-foreground mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>₹7,50,000</p>
+            <p className="text-[28px] font-black text-foreground mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>₹7,50,000</p>
             <div className="flex items-center gap-1.5 text-[11px]">
               <Clock size={12} className="text-amber-500"/>
               <span className="text-amber-500 font-semibold">2 requests</span>
@@ -886,7 +897,7 @@ function LegacyWalletPage() {
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-border">
             <div>
-              <p className="text-[14px] font-bold text-foreground" style={{ fontFamily:"'Outfit',sans-serif" }}>Load Requests</p>
+              <p className="text-[14px] font-bold text-foreground" style={{ fontFamily:"'Geist',sans-serif" }}>Load Requests</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">Recent money load history</p>
             </div>
             <button className="flex items-center gap-1.5 text-[12px] font-semibold text-indigo-500 hover:text-indigo-400 transition-colors">
@@ -909,13 +920,13 @@ function LegacyWalletPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="text-[13px] font-semibold text-foreground">{req.bank}</p>
-                    <span className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded-md">{req.method}</span>
+                    <span className="status-tag border-border bg-muted text-muted-foreground">{req.method}</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-0.5">{req.initiated} · ETA: {req.eta}</p>
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <p className="text-[14px] font-bold text-foreground" style={{ fontFamily:"'JetBrains Mono',monospace" }}>+{fmtINR(req.amount)}</p>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border capitalize ${loadStatusStyle[req.status]}`}>{req.status}</span>
+                  <p className="text-[14px] font-bold text-foreground" style={{ fontFamily:"'Geist Mono',monospace" }}>+{fmtINR(req.amount)}</p>
+                  <span className={`status-tag capitalize ${loadStatusStyle[req.status]}`}>{req.status}</span>
                 </div>
               </div>
             ))}
@@ -926,7 +937,7 @@ function LegacyWalletPage() {
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-border">
             <div>
-              <p className="text-[14px] font-bold text-foreground" style={{ fontFamily:"'Outfit',sans-serif" }}>Transaction History</p>
+              <p className="text-[14px] font-bold text-foreground" style={{ fontFamily:"'Geist',sans-serif" }}>Transaction History</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">{filtered.length} transactions</p>
             </div>
             <div className="flex items-center gap-2">
@@ -937,7 +948,7 @@ function LegacyWalletPage() {
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Search transactions…"
-                  className="pl-8 pr-3 py-1.5 bg-muted border border-border rounded-lg text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 w-48"
+                  className="pl-8 pr-3 py-1.5 bg-muted border border-border rounded-lg text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 w-48"
                 />
               </div>
               {/* Type filter */}
@@ -979,7 +990,7 @@ function LegacyWalletPage() {
                         <p className="text-[10px] text-muted-foreground mt-0.5">{tx.time}</p>
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="text-[11px] text-indigo-500 font-medium" style={{ fontFamily:"'JetBrains Mono',monospace" }}>{tx.id}</span>
+                        <span className="text-[11px] text-indigo-500 font-medium" style={{ fontFamily:"'Geist Mono',monospace" }}>{tx.id}</span>
                       </td>
                       <td className="px-5 py-3.5">
                         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
@@ -991,12 +1002,12 @@ function LegacyWalletPage() {
                         <p className="text-[12.5px] text-foreground truncate">{tx.desc}</p>
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className={`text-[13px] font-bold tabular-nums ${isCredit ? "text-emerald-500" : "text-rose-500"}`} style={{ fontFamily:"'JetBrains Mono',monospace" }}>
+                        <span className={`text-[13px] font-bold tabular-nums ${isCredit ? "text-emerald-500" : "text-rose-500"}`} style={{ fontFamily:"'Geist Mono',monospace" }}>
                           {isCredit ? "+" : ""}{fmtINR(tx.amount)}
                         </span>
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="text-[12.5px] font-semibold text-foreground tabular-nums" style={{ fontFamily:"'JetBrains Mono',monospace" }}>{fmtINR(tx.balance)}</span>
+                        <span className="text-[12.5px] font-semibold text-foreground tabular-nums" style={{ fontFamily:"'Geist Mono',monospace" }}>{fmtINR(tx.balance)}</span>
                       </td>
                     </tr>
                   );
@@ -1017,14 +1028,14 @@ function LegacyWalletPage() {
   );
 }
 
-function DashboardPage() {
+function DashboardPage({ onViewAllTransactions }: { onViewAllTransactions: (tab: DashboardTransactionTab) => void }) {
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-background">
       <div className="flex-1 overflow-y-auto px-8 py-7 space-y-7" style={{ scrollbarWidth: "thin" }}>
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <h2 className="text-[22px] font-bold text-foreground" style={{ fontFamily: "'Outfit',sans-serif" }}>Today </h2>
+              <h2 className="text-[22px] font-bold text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>Today </h2>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
               <div className="flex items-center gap-1.5"><span className="text-[12px] text-muted-foreground">Welcome back, Ardour</span></div>
@@ -1045,7 +1056,7 @@ function DashboardPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-[11px] text-muted-foreground mb-0.5">{c.label}</p>
-                    <p className="text-[26px] font-bold text-foreground leading-none" style={{ fontFamily: "'Outfit',sans-serif" }}>{c.value}</p>
+                    <p className="text-[26px] font-bold text-foreground leading-none" style={{ fontFamily: "'Geist',sans-serif" }}>{c.value}</p>
                     <p className="text-[11px] text-muted-foreground mt-1">{c.comparison}</p>
                   </div>
                   <div className={`flex items-center gap-0.5 text-[12px] font-bold px-2.5 py-1 rounded-xl flex-shrink-0 ${c.positive ? "text-emerald-500 bg-emerald-500/10" : "text-rose-500 bg-rose-500/10"}`}>
@@ -1065,7 +1076,7 @@ function DashboardPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Today so far</p>
-                  <p className="text-[15px] font-bold text-foreground leading-none" style={{fontFamily:"'Outfit',sans-serif"}}>234 transactions</p>
+                  <p className="text-[15px] font-bold text-foreground leading-none" style={{fontFamily:"'Geist',sans-serif"}}>234 transactions</p>
                 </div>
                 <p className="text-[12px] font-semibold text-emerald-500 flex items-center gap-0.5 flex-shrink-0"><ArrowUpRight size={12}/>₹4.56L collected</p>
               </div>
@@ -1076,7 +1087,7 @@ function DashboardPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Active now</p>
-                  <p className="text-[15px] font-bold text-foreground leading-none" style={{fontFamily:"'Outfit',sans-serif"}}>18 pending</p>
+                  <p className="text-[15px] font-bold text-foreground leading-none" style={{fontFamily:"'Geist',sans-serif"}}>18 pending</p>
                 </div>
                 <p className="text-[12px] text-muted-foreground flex-shrink-0">Awaiting settlement</p>
               </div>
@@ -1087,7 +1098,7 @@ function DashboardPage() {
           <div>
               <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-[14px] font-bold text-foreground" style={{ fontFamily: "'Outfit',sans-serif" }}>Key Metrics</p>
+            <p className="text-[14px] font-bold text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>Key Metrics</p>
             <p className="text-[11px] text-muted-foreground">Last 30 days · vs previous period</p>
           </div>
             <div className="grid grid-cols-3 gap-4">
@@ -1097,7 +1108,7 @@ function DashboardPage() {
             </div>
           </div>
         </div>
-        <DashboardTransactionWidget />
+        <DashboardTransactionWidget onViewAll={onViewAllTransactions} />
         <div className="h-2" />
       </div>
     </div>
@@ -1114,15 +1125,15 @@ function WalletPage({ onAddMoney }: { onAddMoney: () => void }) {
   const dailyLimit = 1000000; const usedToday = 232500; const usage = Math.round((usedToday / dailyLimit) * 100);
   const rows = WALLET_TXN.filter(row => (filter === "all" || row.type === filter) && `${row.id} ${row.desc}`.toLowerCase().includes(query.toLowerCase()));
   return <PageLayout title="Wallet" subtitle="Balance, limits, and wallet activity" actions={<Btn variant="secondary" size="sm" onClick={onAddMoney}><Plus size={13}/>Add money</Btn>}><div className="space-y-5">
-    <div className="bg-card border border-border rounded-2xl p-6"><div className="flex flex-wrap items-start justify-between gap-8"><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total balance</p><p className="mt-2 text-[32px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>₹12,45,250</p><p className="mt-1 text-[12px] text-muted-foreground">Available for payouts and transfers</p></div><div className="min-w-[360px] flex-1 max-w-xl"><div className="flex justify-between text-[12px]"><span className="font-semibold text-foreground">Daily payout limit</span><span className="text-muted-foreground">{fmtINR(usedToday)} of {fmtINR(dailyLimit)}</span></div><div className="mt-3 h-2 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-foreground/70" style={{width:`${usage}%`}}/></div><div className="mt-2 flex justify-between text-[11px] text-muted-foreground"><span>{usage}% used today</span><span>{fmtINR(dailyLimit - usedToday)} remaining</span></div></div><div className="border-l border-border pl-6"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Pending credits</p><p className="mt-2 text-[20px] font-bold text-foreground">₹7,50,000</p><p className="mt-1 text-[11px] text-muted-foreground">2 loads processing</p></div></div></div>
+    <div className="bg-card border border-border rounded-2xl p-6"><div className="flex flex-wrap items-start justify-between gap-8"><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total balance</p><p className="mt-2 text-[32px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>₹12,45,250</p><p className="mt-1 text-[12px] text-muted-foreground">Available for payouts and transfers</p></div><div className="min-w-[360px] flex-1 max-w-xl"><div className="flex justify-between text-[12px]"><span className="font-semibold text-foreground">Daily payout limit</span><span className="text-muted-foreground">{fmtINR(usedToday)} of {fmtINR(dailyLimit)}</span></div><div className="mt-3 h-2 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-foreground/70" style={{width:`${usage}%`}}/></div><div className="mt-2 flex justify-between text-[11px] text-muted-foreground"><span>{usage}% used today</span><span>{fmtINR(dailyLimit - usedToday)} remaining</span></div></div><div className="border-l border-border pl-6"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Pending credits</p><p className="mt-2 text-[20px] font-bold text-foreground">₹7,50,000</p><p className="mt-1 text-[11px] text-muted-foreground">2 loads processing</p></div></div></div>
     <div className="grid grid-cols-3 gap-4">{[["This month loaded", "₹18,50,000", "12 completed loads"], ["This month spent", "₹4,16,300", "68 wallet transactions"], ["Next settlement", "₹84,392", "Expected tomorrow"]].map(([label, value, note]) => <div key={label} className="bg-card border border-border rounded-2xl p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-2 text-[21px] font-bold text-foreground">{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{note}</p></div>)}</div>
-    <div className="bg-card border border-border rounded-2xl overflow-hidden"><div className="p-5 border-b border-border flex flex-wrap justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">Wallet activity</p><p className="text-[11px] text-muted-foreground mt-0.5">Loads, payouts, refunds, and transfers</p></div><div className="flex gap-2"><div className="relative"><Search size={13} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search activity" className="h-9 w-40 rounded-xl border border-border bg-muted/30 pl-8 pr-3 text-[12px]"/></div><select value={filter} onChange={event => setFilter(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option value="all">All activity</option><option value="load">Loads</option><option value="spend">Payouts</option><option value="refund">Refunds</option><option value="transfer">Transfers</option></select></div></div><table className="w-full"><thead><tr className="bg-muted/30 border-b border-border">{["Date", "Reference", "Activity", "Amount", "Balance"].map(header => <th key={header} className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{header}</th>)}</tr></thead><tbody>{rows.slice(0, 6).map(row => <tr key={row.id} className="border-b border-border last:border-0"><td className="px-5 py-3 text-[11px] text-muted-foreground">{row.date} · {row.time}</td><td className="px-5 py-3 text-[11px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{row.id}</td><td className="px-5 py-3 text-[12px] text-foreground">{row.desc}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground">{row.amount > 0 ? "+" : "−"}{fmtINR(Math.abs(row.amount))}</td><td className="px-5 py-3 text-[12px] font-medium text-foreground">{fmtINR(row.balance)}</td></tr>)}</tbody></table>{rows.length === 0 && <div className="p-8 text-center text-[12px] text-muted-foreground">No activity matches this filter.</div>}</div>
+    <div className="bg-card border border-border rounded-2xl overflow-hidden"><div className="p-5 border-b border-border flex flex-wrap justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">Wallet activity</p><p className="text-[11px] text-muted-foreground mt-0.5">Loads, payouts, refunds, and transfers</p></div><div className="flex gap-2"><div className="relative"><Search size={13} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search activity" className="h-9 w-40 rounded-xl border border-border bg-muted/30 pl-8 pr-3 text-[12px]"/></div><select value={filter} onChange={event => setFilter(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option value="all">All activity</option><option value="load">Loads</option><option value="spend">Payouts</option><option value="refund">Refunds</option><option value="transfer">Transfers</option></select></div></div><table className="w-full"><thead><tr className="bg-muted/30 border-b border-border">{["Date", "Reference", "Activity", "Amount", "Balance"].map(header => <th key={header} className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{header}</th>)}</tr></thead><tbody>{rows.slice(0, 6).map(row => <tr key={row.id} className="border-b border-border last:border-0"><td className="px-5 py-3 text-[11px] text-muted-foreground">{row.date} · {row.time}</td><td className="px-5 py-3 text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.id}</td><td className="px-5 py-3 text-[12px] text-foreground">{row.desc}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground">{row.amount > 0 ? "+" : "−"}{fmtINR(Math.abs(row.amount))}</td><td className="px-5 py-3 text-[12px] font-medium text-foreground">{fmtINR(row.balance)}</td></tr>)}</tbody></table>{rows.length === 0 && <div className="p-8 text-center text-[12px] text-muted-foreground">No activity matches this filter.</div>}</div>
   </div></PageLayout>;
 }
 
 function AddMoneyPage({ onBack }: { onBack: () => void }) {
   const [amount, setAmount] = useState(""); const [method, setMethod] = useState("NEFT"); const [submitted, setSubmitted] = useState(false);
-  if (submitted) return <PageLayout title="Add money" subtitle="Bank transfer instructions" onBack={onBack}><div className="max-w-xl mx-auto mt-10 bg-card border border-border rounded-2xl p-7"><CheckCircle2 size={28} className="text-emerald-500"/><p className="mt-4 text-[18px] font-bold text-foreground">Load request created</p><p className="mt-2 text-[13px] text-muted-foreground">Transfer {fmtINR(Number(amount))} to the account below and include your reference to reconcile it automatically.</p><div className="mt-5 rounded-xl bg-muted/40 border border-border p-4 space-y-2 text-[12px]">{[["Beneficiary", "DexoPay Wallet"], ["Account", "04321987654321"], ["IFSC", "HDFC0000001"], ["Reference", "LOAD-240709-841"]].map(([label, value]) => <div key={label} className="flex justify-between"><span className="text-muted-foreground">{label}</span><span className="font-semibold text-foreground">{value}</span></div>)}</div><Btn variant="primary" size="sm" onClick={onBack}>Done</Btn></div></PageLayout>;
+  if (submitted) return <PageLayout title="Add money" subtitle="Bank transfer instructions" onBack={onBack}><div className="max-w-xl mx-auto mt-10 bg-card border border-border rounded-2xl p-7"><CheckCircle2 size={28} className="text-emerald-500"/><p className="mt-4 text-[18px] font-bold text-foreground">Load request created</p><p className="mt-2 text-[13px] text-muted-foreground">Transfer {fmtINR(Number(amount))} to the account below and include your reference to reconcile it automatically.</p><div className="mt-5 rounded-xl bg-muted/40 border border-border p-4 space-y-2 text-[12px]">{[["Beneficiary", "Treflo Pay Wallet"], ["Account", "04321987654321"], ["IFSC", "HDFC0000001"], ["Reference", "LOAD-240709-841"]].map(([label, value]) => <div key={label} className="flex justify-between"><span className="text-muted-foreground">{label}</span><span className="font-semibold text-foreground">{value}</span></div>)}</div><Btn variant="primary" size="sm" onClick={onBack}>Done</Btn></div></PageLayout>;
   return <PageLayout title="Add money" subtitle="Create a bank-transfer load request" onBack={onBack}><div className="max-w-xl bg-card border border-border rounded-2xl p-6"><p className="text-[14px] font-bold text-foreground">Load wallet balance</p><p className="mt-1 text-[12px] text-muted-foreground">Funds are credited after we verify the incoming bank transfer.</p><div className="mt-6"><label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Amount</label><div className="mt-1 flex items-center rounded-xl border border-border bg-muted/30 px-3"><span className="text-muted-foreground">₹</span><input value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ""))} placeholder="0" inputMode="numeric" className="h-11 flex-1 bg-transparent px-2 text-[16px] font-semibold outline-none"/></div></div><div className="mt-4"><label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Transfer method</label><div className="mt-2 grid grid-cols-3 gap-2">{["NEFT", "IMPS", "RTGS"].map(option => <button key={option} onClick={() => setMethod(option)} className={`h-10 rounded-xl border text-[12px] font-semibold ${method === option ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-muted"}`}>{option}</button>)}</div></div><div className="mt-6 rounded-xl bg-muted/40 p-4 text-[11px] text-muted-foreground">{method === "IMPS" ? "IMPS loads are usually credited within minutes." : `${method} loads are reconciled after bank confirmation.`}</div><div className="mt-6 flex justify-end gap-2"><Btn variant="secondary" onClick={onBack}>Cancel</Btn><Btn variant="primary" onClick={() => setSubmitted(true)} disabled={!Number(amount)}>Create load request</Btn></div></div></PageLayout>;
 }
 
@@ -1199,10 +1210,10 @@ function PayinTable() {
             <tbody>
               {rows.map((t: typeof PAYIN_TRANSACTIONS[number]) => (
                 <tr key={t.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors">
-                  <td className="px-5 py-3.5"><span className="text-[11px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{t.id}</span></td>
+                  <td className="px-5 py-3.5"><span className="text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{t.id}</span></td>
                   <td className="px-5 py-3.5 text-[13px] font-medium text-foreground whitespace-nowrap">{t.sender}</td>
-                  <td className="px-5 py-3.5"><span className="text-[11px] text-muted-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{t.utr}</span></td>
-                  <td className="px-5 py-3.5 text-[13px] font-bold text-foreground whitespace-nowrap" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(t.amount)}</td>
+                  <td className="px-5 py-3.5"><span className="text-[11px] text-muted-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{t.utr}</span></td>
+                  <td className="px-5 py-3.5 text-[13px] font-bold text-foreground whitespace-nowrap" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(t.amount)}</td>
                   <td className="px-5 py-3.5"><MethodTag method={t.method}/></td>
                   <td className="px-5 py-3.5"><TxStatus status={t.status}/></td>
                   <td className="px-5 py-3.5 text-[12px] text-muted-foreground whitespace-nowrap">{t.date}</td>
@@ -1222,10 +1233,10 @@ function PayinTable() {
             <tbody>
               {PAYOUT_TRANSACTIONS.slice(0,5).map(t => (
                 <tr key={t.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors">
-                  <td className="px-5 py-3.5"><span className="text-[11px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{t.id}</span></td>
+                  <td className="px-5 py-3.5"><span className="text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{t.id}</span></td>
                   <td className="px-5 py-3.5 text-[13px] font-medium text-foreground whitespace-nowrap">{t.recipient}</td>
-                  <td className="px-5 py-3.5"><span className="text-[11px] text-muted-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{t.utr}</span></td>
-                  <td className="px-5 py-3.5 text-[13px] font-bold text-foreground whitespace-nowrap" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(t.amount)}</td>
+                  <td className="px-5 py-3.5"><span className="text-[11px] text-muted-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{t.utr}</span></td>
+                  <td className="px-5 py-3.5 text-[13px] font-bold text-foreground whitespace-nowrap" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(t.amount)}</td>
                   <td className="px-5 py-3.5"><MethodTag method={t.method}/></td>
                   <td className="px-5 py-3.5"><TxStatus status={t.status}/></td>
                   <td className="px-5 py-3.5 text-[12px] text-muted-foreground whitespace-nowrap">{t.date}</td>
@@ -1265,8 +1276,8 @@ function PayinTransactionsTable() {
     const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); link.download = "payin-transactions.csv"; link.click(); URL.revokeObjectURL(link.href);
   }
   return <div className="bg-card border border-border rounded-2xl overflow-hidden">
-    <div className="p-5 border-b border-border flex flex-wrap items-center justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">Payin transactions</p><p className="text-[11px] text-muted-foreground mt-0.5">Incoming transfers received into your virtual accounts</p></div><div className="flex flex-wrap gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ID, sender or UTR" className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-indigo-500"/></div><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><select value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>All</option><option>Success</option><option>Pending</option><option>Failed</option></select><Btn variant="secondary" size="sm" onClick={downloadCsv}><Download size={12}/>CSV</Btn></div></div>
-    <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="border-b border-border bg-muted/30">{["Payin ID", "Sender", "UTR / Ref", "Virtual account", "Amount", "Method", "Status", "Date"].map((header, index) => <th key={header} className="text-left px-5 py-3 whitespace-nowrap"><button onClick={() => toggleSort(index)} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground">{header}<ArrowUpDown size={11} className={sort.column === index ? "text-indigo-500" : "text-muted-foreground/60"}/></button></th>)}</tr></thead><tbody>{sortedRows.map(row => <tr key={row.id} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3.5 text-[11px] font-medium text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{row.id}</td><td className="px-5 py-3.5 text-[12px] font-medium text-foreground">{row.sender}</td><td className="px-5 py-3.5 text-[11px] text-muted-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{row.utr}</td><td className="px-5 py-3.5 text-[11px] text-muted-foreground">{row.va}</td><td className="px-5 py-3.5 text-[12px] font-bold text-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(row.amount)}</td><td className="px-5 py-3.5"><MethodTag method={row.method}/></td><td className="px-5 py-3.5"><TxStatus status={row.status}/></td><td className="px-5 py-3.5 text-[11px] text-muted-foreground">{row.date}</td></tr>)}</tbody></table></div>
+    <div className="p-5 border-b border-border flex flex-wrap items-center justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">Payin transactions</p><p className="text-[11px] text-muted-foreground mt-0.5">Incoming transfers received into your virtual accounts</p></div><div className="flex flex-wrap gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ID, sender or UTR" className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><select value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>All</option><option>Success</option><option>Pending</option><option>Failed</option></select><Btn variant="secondary" size="sm" onClick={downloadCsv}><Download size={12}/>CSV</Btn></div></div>
+    <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="border-b border-border bg-muted/30">{["Payin ID", "Sender", "UTR / Ref", "Virtual account", "Amount", "Method", "Status", "Date"].map((header, index) => <th key={header} className="text-left px-5 py-3 whitespace-nowrap"><button onClick={() => toggleSort(index)} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground">{header}<ArrowUpDown size={11} className={sort.column === index ? "text-indigo-500" : "text-muted-foreground/60"}/></button></th>)}</tr></thead><tbody>{sortedRows.map(row => <tr key={row.id} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3.5 text-[11px] font-medium text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.id}</td><td className="px-5 py-3.5 text-[12px] font-medium text-foreground">{row.sender}</td><td className="px-5 py-3.5 text-[11px] text-muted-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{row.utr}</td><td className="px-5 py-3.5 text-[11px] text-muted-foreground">{row.va}</td><td className="px-5 py-3.5 text-[12px] font-bold text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(row.amount)}</td><td className="px-5 py-3.5"><MethodTag method={row.method}/></td><td className="px-5 py-3.5"><TxStatus status={row.status}/></td><td className="px-5 py-3.5 text-[11px] text-muted-foreground">{row.date}</td></tr>)}</tbody></table></div>
     {rows.length === 0 && <div className="p-10 text-center"><p className="text-[13px] font-semibold text-foreground">No payin transactions found</p><button onClick={() => { setQuery(""); setStatus("All"); setFromDate("2026-07-01"); setToDate("2026-07-09"); }} className="mt-2 text-[12px] font-semibold text-indigo-500">Clear filters</button></div>}
   </div>;
 }
@@ -1284,7 +1295,7 @@ function LegacyPayinPage() {
     { label: "IFSC Code",              value: "HDFC0000001",     key: "ifsc" },
     { label: "Bank Name",              value: "HDFC Bank Ltd",   key: "bank" },
     { label: "Beneficiary Name",       value: "Ardour Labs",key: "name" },
-    { label: "UPI Handle",             value: "ardour@dexopay",    key: "upi"  },
+    { label: "UPI Handle",             value: "ardour@treflopay",    key: "upi"  },
   ];
 
   return (
@@ -1308,7 +1319,7 @@ function LegacyPayinPage() {
                 <div key={d.key} className="flex items-center justify-between p-3 bg-muted/40 border border-border rounded-xl">
                   <div>
                     <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">{d.label}</p>
-                    <p className="text-[13px] font-medium text-foreground" style={d.key === "va" || d.key === "ifsc" || d.key === "upi" ? { fontFamily: "'JetBrains Mono',monospace" } : {}}>{d.value}</p>
+                    <p className="text-[13px] font-medium text-foreground" style={d.key === "va" || d.key === "ifsc" || d.key === "upi" ? { fontFamily: "'Geist Mono',monospace" } : {}}>{d.value}</p>
                   </div>
                   <button onClick={() => cp(d.value, d.key)} className="w-7 h-7 rounded-lg bg-background border border-border flex items-center justify-center text-muted-foreground hover:text-foreground flex-shrink-0 ml-3">
                     {copied === d.key ? <CheckCircle2 size={12} className="text-emerald-500" /> : <Copy size={12} />}
@@ -1320,10 +1331,10 @@ function LegacyPayinPage() {
           <div className="bg-card border border-border rounded-2xl p-5">
             <p className="text-[12px] font-bold text-foreground mb-3">Secondary Virtual A/C</p>
             <div className="space-y-2">
-              {[["VA Number","07654321987654"],["Bank","ICICI Bank"],["UPI","acme-2@dexopay"]].map(([l,v]) => (
+              {[["VA Number","07654321987654"],["Bank","ICICI Bank"],["UPI","acme-2@treflopay"]].map(([l,v]) => (
                 <div key={l} className="flex items-center justify-between">
                   <span className="text-[11px] text-muted-foreground">{l}</span>
-                  <span className="text-[11px] font-medium text-foreground" style={{ fontFamily: "'JetBrains Mono',monospace" }}>{v}</span>
+                  <span className="text-[11px] font-medium text-foreground" style={{ fontFamily: "'Geist Mono',monospace" }}>{v}</span>
                 </div>
               ))}
             </div>
@@ -1339,7 +1350,7 @@ function LegacyPayinPage() {
             ].map(([l,v,t,p]) => (
               <div key={l as string} className="bg-card border border-border rounded-xl p-4">
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2">{l}</p>
-                <p className="text-xl font-bold text-foreground" style={{ fontFamily: "'Outfit',sans-serif" }}>{v}</p>
+                <p className="text-xl font-bold text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>{v}</p>
                 <p className={`text-[12px] font-semibold mt-1 flex items-center gap-0.5 ${p ? "text-emerald-500" : "text-rose-500"}`}>
                   {p ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}{t}
                 </p>
@@ -1362,12 +1373,12 @@ function PayinPage() {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (value: string, key: string) => { navigator.clipboard.writeText(value); setCopied(key); setTimeout(() => setCopied(null), 1600); };
   const accountCards = [
-    { title: "Virtual Account Details", meta: "VA00012341 · Primary · HDFC Bank", fields: [["Account number", "04321987654321"], ["IFSC code", "HDFC0000001"], ["UPI handle", "ardour@dexopay"]] },
-    { title: "Secondary Virtual A/C", meta: "VA00012342 · Secondary · ICICI Bank", fields: [["Account number", "07654321987654"], ["IFSC code", "ICIC0000002"], ["UPI handle", "acme-2@dexopay"]] },
+    { title: "Virtual Account Details", meta: "VA00012341 · Primary · HDFC Bank", fields: [["Account number", "04321987654321"], ["IFSC code", "HDFC0000001"], ["UPI handle", "ardour@treflopay"]] },
+    { title: "Secondary Virtual A/C", meta: "VA00012342 · Secondary · ICICI Bank", fields: [["Account number", "07654321987654"], ["IFSC code", "ICIC0000002"], ["UPI handle", "acme-2@treflopay"]] },
   ];
   return <PageLayout title="Payin" subtitle="Incoming payment collections via virtual accounts"><div className="space-y-5">
-    <div className="rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-card to-card p-6"><div className="flex flex-wrap items-start justify-between gap-5"><div><div className="flex items-center gap-2"><div className="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center"><ArrowDownToLine size={17}/></div><div><p className="text-[14px] font-bold text-foreground">Incoming collections</p><p className="text-[11px] text-muted-foreground">Today · Jul 9, 2026</p></div></div><p className="mt-5 text-[30px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>₹5,05,900</p><p className="mt-1 text-[12px] text-emerald-600">↑ 18.2% compared with yesterday</p></div><div className="grid grid-cols-2 gap-x-8 gap-y-4 border-l border-border pl-6"><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">MTD collection</p><p className="mt-1 text-[18px] font-bold text-foreground">₹2.1 Cr</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Successful transfers</p><p className="mt-1 text-[18px] font-bold text-foreground">5 of 6</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Average transfer</p><p className="mt-1 text-[18px] font-bold text-foreground">₹84,317</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting clearance</p><p className="mt-1 text-[18px] font-bold text-amber-500">₹2.5 L</p></div></div></div></div>
-    <div className="grid grid-cols-2 gap-5">{accountCards.map((account, index) => <div key={account.title} className="bg-card border border-border rounded-2xl p-5"><div className="flex items-start justify-between"><div><p className="text-[14px] font-bold text-foreground">{account.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{account.meta}</p></div><span className={`text-[10px] font-bold px-2 py-1 rounded-lg ${index === 0 ? "text-indigo-500 bg-indigo-500/10" : "text-violet-500 bg-violet-500/10"}`}>{index === 0 ? "PRIMARY" : "SECONDARY"}</span></div><div className="mt-5 grid grid-cols-3 gap-3">{account.fields.map(([label, value]) => <div key={label} className="rounded-xl bg-muted/35 border border-border px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><div className="mt-1 flex items-center gap-1"><p className="min-w-0 truncate text-[11px] font-medium text-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{value}</p><button onClick={() => copy(value, `${index}-${label}`)} className="text-muted-foreground hover:text-foreground">{copied === `${index}-${label}` ? <Check size={12} className="text-emerald-500"/> : <Copy size={12}/>}</button></div></div>)}</div></div>)}</div>
+    <div className="rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-card to-card p-6"><div className="flex flex-wrap items-start justify-between gap-5"><div><div className="flex items-center gap-2"><div className="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center"><ArrowDownToLine size={17}/></div><div><p className="text-[14px] font-bold text-foreground">Incoming collections</p><p className="text-[11px] text-muted-foreground">Today · Jul 9, 2026</p></div></div><p className="mt-5 text-[30px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>₹5,05,900</p><p className="mt-1 text-[12px] text-emerald-600">↑ 18.2% compared with yesterday</p></div><div className="grid grid-cols-2 gap-x-8 gap-y-4 border-l border-border pl-6"><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">MTD collection</p><p className="mt-1 text-[18px] font-bold text-foreground">₹2.1 Cr</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Successful transfers</p><p className="mt-1 text-[18px] font-bold text-foreground">5 of 6</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Average transfer</p><p className="mt-1 text-[18px] font-bold text-foreground">₹84,317</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting clearance</p><p className="mt-1 text-[18px] font-bold text-amber-500">₹2.5 L</p></div></div></div></div>
+    <div className="grid grid-cols-2 gap-5">{accountCards.map((account, index) => <div key={account.title} className="bg-card border border-border rounded-2xl p-5"><div className="flex items-start justify-between"><div><p className="text-[14px] font-bold text-foreground">{account.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{account.meta}</p></div><span className={`text-[10px] font-bold px-2 py-1 rounded-lg ${index === 0 ? "text-indigo-500 bg-indigo-500/10" : "text-violet-500 bg-violet-500/10"}`}>{index === 0 ? "PRIMARY" : "SECONDARY"}</span></div><div className="mt-5 grid grid-cols-3 gap-3">{account.fields.map(([label, value]) => <div key={label} className="rounded-xl bg-muted/35 border border-border px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><div className="mt-1 flex items-center gap-1"><p className="min-w-0 truncate text-[11px] font-medium text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{value}</p><button onClick={() => copy(value, `${index}-${label}`)} className="text-muted-foreground hover:text-foreground">{copied === `${index}-${label}` ? <Check size={12} className="text-emerald-500"/> : <Copy size={12}/>}</button></div></div>)}</div></div>)}</div>
     <PayinTransactionsTable />
   </div></PageLayout>;
 }
@@ -1379,7 +1390,7 @@ function PaymentsPage() {
         {[["Total Volume","₹8.2 Cr","+11.2%",true],["Today","₹4,56,000","+23.1%",true],["Success Rate","98.8%","+0.4%",true],["Failures","34","-8.2%",false]].map(([l,v,t,p]) => (
           <div key={l as string} className="bg-card border border-border rounded-xl p-5">
             <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-2">{l}</p>
-            <p className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Outfit',sans-serif" }}>{v}</p>
+            <p className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>{v}</p>
             <p className={`text-[12px] mt-1 flex items-center gap-0.5 font-medium ${p ? "text-emerald-500" : "text-rose-500"}`}>{p ? <ArrowUpRight size={12}/> : <ArrowDownRight size={12}/>}{t}</p>
           </div>
         ))}
@@ -1409,7 +1420,7 @@ function CustomersPage() {
   const [search, setSearch] = useState("");
   const filtered = CUSTOMERS.filter(c => !search || c.name.toLowerCase().includes(search.toLowerCase()) || c.email.includes(search));
   return (
-    <PageLayout title="Customers" subtitle={`${CUSTOMERS.length} customers`} actions={<><div className="relative"><Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customers…" className="pl-8 pr-4 py-2 bg-card border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 w-52"/></div><Btn variant="primary" size="sm"><Plus size={13}/>Add Customer</Btn></>}>
+    <PageLayout title="Customers" subtitle={`${CUSTOMERS.length} customers`} actions={<><div className="relative"><Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customers…" className="pl-8 pr-4 py-2 bg-card border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 w-52"/></div><Btn variant="primary" size="sm"><Plus size={13}/>Add Customer</Btn></>}>
       <DataTable
         cols={["Customer","Email","Phone","City","Total Spend","Transactions","Status","Since"]}
         rows={filtered.map(c => [
@@ -1417,9 +1428,9 @@ function CustomersPage() {
           <span className="text-muted-foreground text-[12px]">{c.email}</span>,
           <span className="text-muted-foreground text-[12px]">{c.phone}</span>,
           <span className="text-muted-foreground text-[12px]">{c.city}</span>,
-          <span className="font-bold tabular-nums" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(c.spend)}</span>,
+          <span className="font-bold tabular-nums" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(c.spend)}</span>,
           <span className="text-muted-foreground">{c.txns}</span>,
-          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${c.status==="active"?"text-emerald-500 bg-emerald-500/10 border-emerald-500/20":c.status==="inactive"?"text-amber-500 bg-amber-500/10 border-amber-500/20":"text-rose-500 bg-rose-500/10 border-rose-500/20"}`}>{c.status}</span>,
+          <span className={`status-tag capitalize ${c.status==="active"?"text-emerald-500 bg-emerald-500/10 border-emerald-500/20":c.status==="inactive"?"text-amber-500 bg-amber-500/10 border-amber-500/20":"text-rose-500 bg-rose-500/10 border-rose-500/20"}`}>{c.status}</span>,
           <span className="text-muted-foreground text-[12px]">{c.since}</span>,
         ])}
       />
@@ -1449,7 +1460,7 @@ function PaymentLinksPage() {
                 <td className="px-5 py-3.5 font-medium text-foreground">{l.title}</td>
                 <td className="px-5 py-3.5">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[12px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{l.url}</span>
+                    <span className="text-[12px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{l.url}</span>
                     <button className="opacity-0 group-hover:opacity-100 transition-opacity"><Copy size={11} className="text-muted-foreground hover:text-foreground"/></button>
                   </div>
                 </td>
@@ -1457,7 +1468,7 @@ function PaymentLinksPage() {
                 <td className="px-5 py-3.5 text-foreground font-medium">{l.paid}</td>
                 <td className="px-5 py-3.5 text-muted-foreground">{l.views}</td>
                 <td className="px-5 py-3.5">
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${l.status==="active"?"text-emerald-500 bg-emerald-500/10 border-emerald-500/20":l.status==="paused"?"text-amber-500 bg-amber-500/10 border-amber-500/20":"text-muted-foreground bg-muted border-border"}`}>{l.status}</span>
+                  <span className={`status-tag capitalize ${l.status==="active"?"text-emerald-500 bg-emerald-500/10 border-emerald-500/20":l.status==="paused"?"text-amber-500 bg-amber-500/10 border-amber-500/20":"text-muted-foreground bg-muted border-border"}`}>{l.status}</span>
                 </td>
                 <td className="px-5 py-3.5">
                   <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1501,7 +1512,7 @@ function QRPaymentsPage() {
           </div>
           <div className="text-center">
             <p className="text-sm font-bold text-foreground">Ardour Labs</p>
-            <p className="text-[12px] text-muted-foreground">UPI: ardour@dexopay</p>
+            <p className="text-[12px] text-muted-foreground">UPI: ardour@treflopay</p>
           </div>
           <div className="flex gap-2 w-full">
             <Btn variant="primary" size="sm"><Download size={12}/>Download</Btn>
@@ -1513,7 +1524,7 @@ function QRPaymentsPage() {
             {[["Today's QR Scans","247","+18%",true],["QR Payments","₹1,24,500","+32%",true],["Avg. Amount","₹504","+9%",true]].map(([l,v,t,p]) => (
               <div key={l as string} className="bg-card border border-border rounded-xl p-4">
                 <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-2">{l}</p>
-                <p className="text-xl font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>{v}</p>
+                <p className="text-xl font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>{v}</p>
                 <p className={`text-[12px] font-semibold mt-1 flex items-center gap-0.5 ${p?"text-emerald-500":"text-rose-500"}`}>{p?<ArrowUpRight size={12}/>:<ArrowDownRight size={12}/>}{t}</p>
               </div>
             ))}
@@ -1584,7 +1595,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
     setRecipients(r => r.filter((_, idx) => idx !== i));
   }
 
-  const inputCls = "w-full px-3 py-2 bg-muted/40 border border-border rounded-xl text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 transition-all";
+  const inputCls = "w-full px-3 py-2 bg-muted/40 border border-border rounded-xl text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 transition-all";
 
   return (
     <PageLayout
@@ -1603,7 +1614,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
             <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center mb-3`}>
               <Banknote size={14} className={tc as string} />
             </div>
-            <p className="text-2xl font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>{v}</p>
+            <p className="text-2xl font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>{v}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">{l}</p>
             <p className="text-[10px] text-muted-foreground mt-1">{s}</p>
           </div>
@@ -1612,8 +1623,8 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
-          <div><p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Recent Batches</p><p className="text-[11px] text-muted-foreground mt-0.5">Track processing, exceptions, and recipient-level outcomes</p></div>
-          <div className="flex gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={batchQuery} onChange={event => setBatchQuery(event.target.value)} placeholder="Search batch" className="h-9 w-40 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-indigo-500"/></div><select value={batchStatus} onChange={event => setBatchStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>All</option><option value="completed">Completed</option><option value="processing">Processing</option><option value="failed">Failed</option></select></div>
+          <div><p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Recent Batches</p><p className="text-[11px] text-muted-foreground mt-0.5">Track processing, exceptions, and recipient-level outcomes</p></div>
+          <div className="flex gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={batchQuery} onChange={event => setBatchQuery(event.target.value)} placeholder="Search batch" className="h-9 w-40 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><select value={batchStatus} onChange={event => setBatchStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>All</option><option value="completed">Completed</option><option value="processing">Processing</option><option value="failed">Failed</option></select></div>
         </div>
         <table className="w-full">
           <thead>
@@ -1626,10 +1637,10 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
           <tbody>
             {visibleBatches.map(b => (
               <tr key={b.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors group">
-                <td className="px-5 py-3.5"><span className="text-[11px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{b.id}</span></td>
+                <td className="px-5 py-3.5"><span className="text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{b.id}</span></td>
                 <td className="px-5 py-3.5 text-[13px] font-medium text-foreground">{b.name}</td>
                 <td className="px-5 py-3.5 text-[13px] text-muted-foreground">{b.recipients}</td>
-                <td className="px-5 py-3.5 text-[13px] font-bold text-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(b.amount)}</td>
+                <td className="px-5 py-3.5 text-[13px] font-bold text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(b.amount)}</td>
                 <td className="px-5 py-3.5"><SettleStatus status={b.status}/></td>
                 <td className="px-5 py-3.5">
                   <div className="flex items-center gap-2">
@@ -1656,7 +1667,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
             {step < 4 && (
               <div className="flex items-center justify-between px-6 py-4 border-b border-border flex-shrink-0">
                 <div>
-                  <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>
+                  <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>
                     {step === 1 ? "New Bulk Payout Batch" : step === 2 ? "Review Recipients" : "Authorize Payout"}
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
@@ -1703,8 +1714,8 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
                     {recipients.map((r, i) => (
                       <div key={i} className="grid gap-2 p-3 bg-muted/30 border border-border rounded-xl" style={{gridTemplateColumns:"1fr 1fr 1fr 1fr 100px 32px"}}>
                         <input value={r.name} onChange={e => updateRecipient(i,"name",e.target.value)} placeholder="Beneficiary Name" className={inputCls}/>
-                        <input value={r.account} onChange={e => updateRecipient(i,"account",e.target.value)} placeholder="Account Number" className={inputCls} style={{fontFamily:"'JetBrains Mono',monospace"}}/>
-                        <input value={r.ifsc} onChange={e => updateRecipient(i,"ifsc",e.target.value)} placeholder="IFSC Code" className={inputCls} style={{fontFamily:"'JetBrains Mono',monospace"}}/>
+                        <input value={r.account} onChange={e => updateRecipient(i,"account",e.target.value)} placeholder="Account Number" className={inputCls} style={{fontFamily:"'Geist Mono',monospace"}}/>
+                        <input value={r.ifsc} onChange={e => updateRecipient(i,"ifsc",e.target.value)} placeholder="IFSC Code" className={inputCls} style={{fontFamily:"'Geist Mono',monospace"}}/>
                         <input value={r.bank} onChange={e => updateRecipient(i,"bank",e.target.value)} placeholder="Bank Name" className={inputCls}/>
                         <input value={r.amount} onChange={e => updateRecipient(i,"amount",e.target.value)} placeholder="Amount (₹)" className={inputCls + " text-right"} type="number"/>
                         <button onClick={() => removeRecipient(i)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500/20"><Trash2 size={13}/></button>
@@ -1715,7 +1726,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
                 <div className="flex items-center justify-between pt-2 border-t border-border">
                   <div>
                     <p className="text-[11px] text-muted-foreground">{recipients.length} recipients</p>
-                    <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Total: {fmtINR(totalAmount)}</p>
+                    <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Total: {fmtINR(totalAmount)}</p>
                   </div>
                   <div className="flex gap-2">
                     <Btn variant="secondary" onClick={() => setStep(0)}>Cancel</Btn>
@@ -1749,11 +1760,11 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
                         <tr key={i} className="border-b border-border last:border-0">
                           <td className="px-4 py-2.5 text-[12px] text-muted-foreground">{i+1}</td>
                           <td className="px-4 py-2.5 text-[12px] font-medium text-foreground">{r.name || "—"}</td>
-                          <td className="px-4 py-2.5 text-[11px] text-muted-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{r.account || "—"}</td>
-                          <td className="px-4 py-2.5 text-[11px] text-muted-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{r.ifsc || "—"}</td>
+                          <td className="px-4 py-2.5 text-[11px] text-muted-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{r.account || "—"}</td>
+                          <td className="px-4 py-2.5 text-[11px] text-muted-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{r.ifsc || "—"}</td>
                           <td className="px-4 py-2.5 text-[12px] text-muted-foreground">{r.bank || "—"}</td>
-                          <td className="px-4 py-2.5 text-[12px] font-bold text-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>₹{r.amount || "0"}</td>
-                          <td className="px-4 py-2.5"><span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">Valid</span></td>
+                          <td className="px-4 py-2.5 text-[12px] font-bold text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>₹{r.amount || "0"}</td>
+                          <td className="px-4 py-2.5"><span className="status-tag border-emerald-500/20 bg-emerald-500/10 text-emerald-500">Valid</span></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1786,8 +1797,8 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
                     value={otp}
                     onChange={e => setOtp(e.target.value.replace(/\D/g,""))}
                     placeholder="••••"
-                    className="w-full px-4 py-3 bg-muted/40 border border-border rounded-xl text-[20px] text-foreground text-center tracking-[0.5em] focus:outline-none focus:border-indigo-500/50 placeholder:tracking-normal"
-                    style={{fontFamily:"'JetBrains Mono',monospace"}}
+                    className="w-full px-4 py-3 bg-muted/40 border border-border rounded-xl text-[20px] text-foreground text-center tracking-[0.5em] focus:outline-none focus:border-foreground/60 placeholder:tracking-normal"
+                    style={{fontFamily:"'Geist Mono',monospace"}}
                   />
                   <p className="text-[11px] text-muted-foreground mt-1.5 text-center">Use 1234 for demo</p>
                 </div>
@@ -1810,14 +1821,14 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
                   <CheckCircle2 size={32} className="text-emerald-500"/>
                 </div>
                 <div>
-                  <p className="text-[18px] font-bold text-foreground mb-1" style={{fontFamily:"'Outfit',sans-serif"}}>Payout Initiated!</p>
+                  <p className="text-[18px] font-bold text-foreground mb-1" style={{fontFamily:"'Geist',sans-serif"}}>Payout Initiated!</p>
                   <p className="text-[13px] text-muted-foreground">Your bulk payout has been queued for processing.</p>
                 </div>
                 <div className="w-full bg-muted/40 border border-border rounded-xl p-4 text-left space-y-2">
                   {[["Batch ID",newBatchId],["Recipients",String(recipients.length)],["Total Amount",fmtINR(totalAmount)],["Expected Completion","~2–4 hours"]].map(([l,v]) => (
                     <div key={l} className="flex items-center justify-between">
                       <span className="text-[12px] text-muted-foreground">{l}</span>
-                      <span className="text-[12px] font-bold text-foreground" style={l === "Batch ID" ? {fontFamily:"'JetBrains Mono',monospace"} : {}}>{v}</span>
+                      <span className="text-[12px] font-bold text-foreground" style={l === "Batch ID" ? {fontFamily:"'Geist Mono',monospace"} : {}}>{v}</span>
                     </div>
                   ))}
                 </div>
@@ -1847,7 +1858,7 @@ function NewBulkPayoutPage({ onBack }: { onBack: () => void }) {
   if (submitted) return <PageLayout title="Bulk payout created" subtitle="Your batch is queued for validation" onBack={onBack}><div className="max-w-xl mx-auto mt-12 bg-card border border-border rounded-2xl p-8 text-center"><div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/10 flex items-center justify-center"><CheckCircle2 size={28} className="text-emerald-500"/></div><p className="mt-4 text-[18px] font-bold text-foreground">Batch submitted for processing</p><p className="mt-2 text-[13px] text-muted-foreground">We will validate beneficiaries before money is disbursed. Any exceptions will require your attention.</p><Btn variant="primary" onClick={onBack} size="sm">Return to batches</Btn></div></PageLayout>;
   return <PageLayout title="Create bulk payout" subtitle="Add recipients, validate details, then authorize the batch" onBack={onBack} actions={<Btn variant="primary" size="sm" onClick={() => setSubmitted(true)} disabled={!batchName || (mode === "upload" ? !fileName : recipients.some(recipient => !recipient.name || !recipient.account || !recipient.ifsc || !recipient.amount))}>Review & submit <ChevronRight size={13}/></Btn>}>
     <div className="max-w-5xl space-y-6">
-      <div className="bg-card border border-border rounded-2xl p-5 grid grid-cols-2 gap-4"><div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Batch name</label><input value={batchName} onChange={event => setBatchName(event.target.value)} placeholder="e.g. July contractor payouts" className="w-full h-10 rounded-xl border border-border bg-muted/30 px-3 text-[12px] outline-none focus:border-indigo-500"/></div><div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Purpose</label><select value={purpose} onChange={event => setPurpose(event.target.value)} className="w-full h-10 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>Salary</option><option>Vendor payment</option><option>Refund</option><option>Commission</option><option>Other</option></select></div></div>
+      <div className="bg-card border border-border rounded-2xl p-5 grid grid-cols-2 gap-4"><div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Batch name</label><input value={batchName} onChange={event => setBatchName(event.target.value)} placeholder="e.g. July contractor payouts" className="w-full h-10 rounded-xl border border-border bg-muted/30 px-3 text-[12px] outline-none focus:border-foreground/60"/></div><div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Purpose</label><select value={purpose} onChange={event => setPurpose(event.target.value)} className="w-full h-10 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>Salary</option><option>Vendor payment</option><option>Refund</option><option>Commission</option><option>Other</option></select></div></div>
       <div className="grid grid-cols-2 gap-4"><button onClick={() => setMode("upload")} className={`text-left rounded-2xl border p-5 transition-colors ${mode === "upload" ? "border-indigo-500 bg-indigo-500/5" : "border-border bg-card"}`}><Upload size={19} className="text-indigo-500 mb-3"/><p className="text-[14px] font-bold text-foreground">Upload CSV</p><p className="mt-1 text-[12px] text-muted-foreground">Best for large batches. Upload a formatted recipient file and validate it before submission.</p></button><button onClick={() => setMode("manual")} className={`text-left rounded-2xl border p-5 transition-colors ${mode === "manual" ? "border-indigo-500 bg-indigo-500/5" : "border-border bg-card"}`}><Plus size={19} className="text-indigo-500 mb-3"/><p className="text-[14px] font-bold text-foreground">Manual entry</p><p className="mt-1 text-[12px] text-muted-foreground">Use for a small number of recipients or one-off payouts.</p></button></div>
       {mode === "upload" ? <div className="bg-card border border-border rounded-2xl p-6"><label className="block border-2 border-dashed border-border hover:border-indigo-500/50 rounded-xl p-9 text-center cursor-pointer"><Upload size={22} className="mx-auto text-indigo-500"/><p className="mt-3 text-[13px] font-semibold text-foreground">{fileName || "Choose a CSV file"}</p><p className="mt-1 text-[11px] text-muted-foreground">Required columns: name, account number, IFSC, bank, amount</p><input type="file" accept=".csv,text/csv" className="hidden" onChange={event => setFileName(event.target.files?.[0]?.name || "")}/></label><button className="mt-3 text-[12px] font-semibold text-indigo-500">Download CSV template</button></div> : <div className="bg-card border border-border rounded-2xl overflow-hidden"><div className="p-5 border-b border-border flex items-center justify-between"><div><p className="text-[14px] font-bold text-foreground">Recipients</p><p className="text-[11px] text-muted-foreground">Verify beneficiary details before authorization.</p></div><Btn variant="secondary" size="sm" onClick={() => setRecipients(rows => [...rows, { name:"", account:"", ifsc:"", bank:"", amount:"" }])}><Plus size={12}/>Add recipient</Btn></div><div className="p-4 space-y-2">{recipients.map((recipient, index) => <div key={index} className="grid grid-cols-6 gap-2"><input value={recipient.name} onChange={event => update(index, "name", event.target.value)} placeholder="Name" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.account} onChange={event => update(index, "account", event.target.value)} placeholder="Account no." className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.ifsc} onChange={event => update(index, "ifsc", event.target.value)} placeholder="IFSC" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.bank} onChange={event => update(index, "bank", event.target.value)} placeholder="Bank" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.amount} onChange={event => update(index, "amount", event.target.value)} placeholder="Amount" type="number" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/>{recipients.length > 1 ? <button onClick={() => setRecipients(rows => rows.filter((_, i) => i !== index))} className="text-rose-500"><Trash2 size={14}/></button> : <span/>}</div>)}</div><div className="px-5 py-3 border-t border-border text-[12px] text-muted-foreground">{recipients.length} recipients · Total {fmtINR(total)}</div></div>}
     </div>
@@ -1866,9 +1877,9 @@ function RefundsPage() {
       <DataTable
         cols={["Transaction ID","Customer","Amount","Method","Status","Date","Gateway","Settlement"]}
         rows={refunds.map(t => [
-          <span className="text-[11px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{t.id}</span>,
+          <span className="text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{t.id}</span>,
           <div className="flex items-center gap-2"><AvatarBadge initials={t.customer.split(" ").map(n=>n[0]).join("").slice(0,2)} seed={t.customer.charCodeAt(0)}/><span className="font-medium">{t.customer}</span></div>,
-          <span className="font-bold" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(t.amount)}</span>,
+          <span className="font-bold" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(t.amount)}</span>,
           <MethodTag method={t.method}/>,
           <TxStatus status={t.status}/>,
           <span className="text-muted-foreground text-[12px]">{t.date}</span>,
@@ -1891,7 +1902,7 @@ function SettlementsPage() {
         {[["Next Settlement","₹84,392","Tomorrow, Jul 10","emerald"],["Pending Amount","₹31,876","Clears in 2 days","amber"],["Last Settled","₹48,234","Jul 8, 2026","indigo"]].map(([l,v,s,c])=>(
           <div key={l as string} className={`bg-card border rounded-xl p-5 border-${c}-500/20`}>
             <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-2">{l}</p>
-            <p className="text-2xl font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>{v}</p>
+            <p className="text-2xl font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>{v}</p>
             <p className="text-[12px] text-muted-foreground mt-1">{s}</p>
           </div>
         ))}
@@ -1899,8 +1910,8 @@ function SettlementsPage() {
       <DataTable
         cols={["Settlement ID","Amount","Transactions","Status","Bank","Date"]}
         rows={PAYOUTS_DATA.map(p => [
-          <span className="text-[11px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{p.id}</span>,
-          <span className="font-bold" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(p.amount)}</span>,
+          <span className="text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{p.id}</span>,
+          <span className="font-bold" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(p.amount)}</span>,
           <span className="text-muted-foreground">{p.txns} transactions</span>,
           <SettleStatus status={p.status}/>,
           <span className="text-muted-foreground text-[12px]">{p.bank}</span>,
@@ -1922,7 +1933,7 @@ function PayoutsPage() {
         {[["Available","₹84,392","Ready to withdraw",true],["Pending","₹31,876","Clears in 2 business days",false],["In Reserve","₹12,500","Held for disputes",false]].map(([l,v,s,a])=>(
           <div key={l as string} className={`rounded-xl p-6 border ${a?"bg-indigo-500/8 border-indigo-500/25":"bg-card border-border"}`}>
             <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-3">{l}</p>
-            <p className="text-3xl font-bold text-foreground mb-1.5" style={{fontFamily:"'Outfit',sans-serif"}}>{v}</p>
+            <p className="text-3xl font-bold text-foreground mb-1.5" style={{fontFamily:"'Geist',sans-serif"}}>{v}</p>
             <p className="text-[12px] text-muted-foreground">{s}</p>
             {a && <div className="mt-4"><Btn variant="primary" size="sm">Withdraw now</Btn></div>}
           </div>
@@ -1931,8 +1942,8 @@ function PayoutsPage() {
       <DataTable
         cols={["Payout ID","Amount","Transactions","Status","Bank","Date"]}
         rows={PAYOUTS_DATA.map(p => [
-          <span className="text-[11px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{p.id}</span>,
-          <span className="font-bold" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(p.amount)}</span>,
+          <span className="text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{p.id}</span>,
+          <span className="font-bold" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(p.amount)}</span>,
           <span className="text-muted-foreground">{p.txns}</span>,
           <SettleStatus status={p.status}/>,
           <span className="text-muted-foreground text-[12px]">{p.bank}</span>,
@@ -1992,7 +2003,7 @@ function LegacyReportsPage({ openReport }: { openReport: () => void }) {
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center"><FileBarChart size={18} className="text-indigo-500"/></div>
             <div>
-              <div className="flex items-center gap-2"><h3 className="text-[15px] font-bold text-foreground">Daily Transaction Report</h3><span className="text-[10px] font-bold uppercase tracking-wider text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">Ready</span></div>
+              <div className="flex items-center gap-2"><h3 className="text-[15px] font-bold text-foreground">Daily Transaction Report</h3><span className="status-tag border-emerald-500/20 bg-emerald-500/10 uppercase text-emerald-500">Ready</span></div>
               <p className="text-[12px] text-muted-foreground mt-1">A complete daily summary of payment activity and transaction outcomes.</p>
             </div>
           </div>
@@ -2011,7 +2022,7 @@ function LegacyReportsPage({ openReport }: { openReport: () => void }) {
           ].map(([label, value, caption, color]) => (
             <div key={label as string} className="px-6 py-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
-              <p className={`mt-1 text-[20px] font-bold ${color}`} style={{fontFamily:"'Outfit',sans-serif"}}>{value}</p>
+              <p className={`mt-1 text-[20px] font-bold ${color}`} style={{fontFamily:"'Geist',sans-serif"}}>{value}</p>
               <p className="mt-1 text-[11px] text-muted-foreground">{caption}</p>
             </div>
           ))}
@@ -2022,7 +2033,7 @@ function LegacyReportsPage({ openReport }: { openReport: () => void }) {
             <div className="px-6 py-4 border-b border-border flex items-center justify-between"><div><p className="text-[13px] font-bold text-foreground">Transactions</p><p className="text-[11px] text-muted-foreground mt-0.5">All payment attempts for the selected day</p></div><span className="text-[11px] font-semibold text-muted-foreground">{dailyTransactions.length} records</span></div>
             <table className="w-full" style={{minWidth: 680}}>
               <thead><tr className="bg-muted/30 border-b border-border">{["Transaction", "Customer", "Method", "Amount", "Status"].map(h => <th key={h} className="px-5 py-2.5 text-left text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{h}</th>)}</tr></thead>
-              <tbody>{dailyTransactions.map(t => <tr key={t.id} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3"><p className="text-[11px] font-medium text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{t.id}</p><p className="text-[10px] text-muted-foreground mt-0.5">{t.date}</p></td><td className="px-5 py-3"><p className="text-[12px] font-medium text-foreground">{t.customer}</p><p className="text-[10px] text-muted-foreground mt-0.5">{t.gateway}</p></td><td className="px-5 py-3"><MethodTag method={t.method}/></td><td className="px-5 py-3 text-[12px] font-bold text-foreground whitespace-nowrap" style={{fontFamily:"'JetBrains Mono',monospace"}}>{fmtINR(t.amount)}</td><td className="px-5 py-3"><TxStatus status={t.status}/></td></tr>)}</tbody>
+              <tbody>{dailyTransactions.map(t => <tr key={t.id} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3"><p className="text-[11px] font-medium text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{t.id}</p><p className="text-[10px] text-muted-foreground mt-0.5">{t.date}</p></td><td className="px-5 py-3"><p className="text-[12px] font-medium text-foreground">{t.customer}</p><p className="text-[10px] text-muted-foreground mt-0.5">{t.gateway}</p></td><td className="px-5 py-3"><MethodTag method={t.method}/></td><td className="px-5 py-3 text-[12px] font-bold text-foreground whitespace-nowrap" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(t.amount)}</td><td className="px-5 py-3"><TxStatus status={t.status}/></td></tr>)}</tbody>
             </table>
           </div>
           <div className="col-span-2 p-5">
@@ -2032,7 +2043,7 @@ function LegacyReportsPage({ openReport }: { openReport: () => void }) {
               const share = Math.round((summary.amount / successVolume) * 100);
               return <div key={method}><div className="flex items-center justify-between mb-1.5"><div className="flex items-center gap-2"><MethodTag method={method}/><span className="text-[11px] text-muted-foreground">{summary.count} txn{summary.count > 1 ? "s" : ""}</span></div><span className="text-[12px] font-bold text-foreground">{fmtINR(summary.amount)}</span></div><div className="h-1.5 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-indigo-500" style={{width: `${share}%`}}/></div><p className="text-right text-[10px] text-muted-foreground mt-1">{share}% of successful volume</p></div>;
             })}</div>
-            <div className="mt-6 p-3.5 rounded-xl bg-indigo-500/8 border border-indigo-500/15"><p className="text-[11px] font-semibold text-foreground">Daily success rate</p><p className="text-[22px] font-bold text-indigo-500 mt-1" style={{fontFamily:"'Outfit',sans-serif"}}>{Math.round((successfulTransactions.length / dailyTransactions.length) * 100)}%</p><p className="text-[10px] text-muted-foreground mt-1">Excludes refunded transactions from successful volume.</p></div>
+            <div className="mt-6 p-3.5 rounded-xl bg-indigo-500/8 border border-indigo-500/15"><p className="text-[11px] font-semibold text-foreground">Daily success rate</p><p className="text-[22px] font-bold text-indigo-500 mt-1" style={{fontFamily:"'Geist',sans-serif"}}>{Math.round((successfulTransactions.length / dailyTransactions.length) * 100)}%</p><p className="text-[10px] text-muted-foreground mt-1">Excludes refunded transactions from successful volume.</p></div>
           </div>
         </div>
       </div>
@@ -2182,7 +2193,7 @@ function IndividualReportPage({ onBack, reportType }: { onBack: () => void; repo
   }
 
   function exportPdf() {
-    const lines = [`Dexopay ${meta.title}`, `${period} report — ${detail.label}`, "", `${meta.metrics[0]}: ${detail.volume}`, `${meta.metrics[1]}: ${detail.transactions}`, `${meta.metrics[2]}: ${detail.success}`, `${meta.metrics[3]}: ${detail.revenue}`, "", `Recent ${meta.list.toLowerCase()}:`, ...reportRows.slice(0, 7).map(row => `${row.id}  |  ${row.customer}  |  ${fmtINR(row.amount)}  |  ${row.status}`)];
+    const lines = [`Treflo Pay ${meta.title}`, `${period} report — ${detail.label}`, "", `${meta.metrics[0]}: ${detail.volume}`, `${meta.metrics[1]}: ${detail.transactions}`, `${meta.metrics[2]}: ${detail.success}`, `${meta.metrics[3]}: ${detail.revenue}`, "", `Recent ${meta.list.toLowerCase()}:`, ...reportRows.slice(0, 7).map(row => `${row.id}  |  ${row.customer}  |  ${fmtINR(row.amount)}  |  ${row.status}`)];
     const escapePdf = (value: string) => value.replace(/[\\()]/g, "\\$&");
     const stream = `BT /F1 14 Tf 50 760 Td (${escapePdf(lines[0])}) Tj /F1 10 Tf 0 -24 Td ${lines.slice(1).map(line => `(${escapePdf(line)}) Tj 0 -16 Td`).join(" ")} ET`;
     const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>", `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
@@ -2215,12 +2226,12 @@ function IndividualReportPage({ onBack, reportType }: { onBack: () => void; repo
       </div>
 
       <div className="grid grid-cols-4 gap-4">
-        {[[meta.metrics[0], detail.volume, "text-indigo-500"], [meta.metrics[1], detail.transactions, "text-violet-500"], [meta.metrics[2], detail.success, "text-emerald-500"], [meta.metrics[3], detail.revenue, "text-amber-500"]].map(([label, value, color]) => <div key={label} className="bg-card border border-border rounded-2xl p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><p className={`text-[22px] font-bold mt-2 ${color}`} style={{fontFamily:"'Outfit',sans-serif"}}>{value}</p><p className="text-[11px] text-muted-foreground mt-1">{period} total</p></div>)}
+        {[[meta.metrics[0], detail.volume, "text-indigo-500"], [meta.metrics[1], detail.transactions, "text-violet-500"], [meta.metrics[2], detail.success, "text-emerald-500"], [meta.metrics[3], detail.revenue, "text-amber-500"]].map(([label, value, color]) => <div key={label} className="bg-card border border-border rounded-2xl p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><p className={`text-[22px] font-bold mt-2 ${color}`} style={{fontFamily:"'Geist',sans-serif"}}>{value}</p><p className="text-[11px] text-muted-foreground mt-1">{period} total</p></div>)}
       </div>
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="p-5 border-b border-border flex flex-wrap items-center justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">{meta.list}</p><p className="text-[11px] text-muted-foreground mt-0.5">{reportRows.length} matching records in this report</p></div><div className="flex flex-wrap justify-end gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={meta.search} className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-indigo-500"/></div><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-indigo-500"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-indigo-500"/><select aria-label="Report filter" value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground outline-none focus:border-indigo-500">{filterOptions[reportType].map(option => <option key={option}>{option}</option>)}</select></div></div>
-        <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="bg-muted/30 border-b border-border">{tableHeaders[reportType].map((header, index) => <th key={header} className="px-5 py-3 text-left"><button onClick={() => toggleSort(index)} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground transition-colors">{header}<ArrowUpDown size={11} className={sort.column === index ? "text-indigo-500" : "text-muted-foreground/60"}/></button></th>)}</tr></thead><tbody>{sortedRows.map((row, index) => <tr key={`${row.primary}-${index}`} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3 text-[11px] font-medium text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{row.primary}</td><td className="px-5 py-3"><p className="text-[12px] font-medium text-foreground">{row.secondary}</p></td><td className="px-5 py-3 text-[11px] text-muted-foreground">{row.date}</td><td className="px-5 py-3 text-[11px] text-foreground">{row.category}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{row.amount}</td><td className="px-5 py-3"><TxStatus status={row.status}/></td></tr>)}</tbody></table></div>
+        <div className="p-5 border-b border-border flex flex-wrap items-center justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">{meta.list}</p><p className="text-[11px] text-muted-foreground mt-0.5">{reportRows.length} matching records in this report</p></div><div className="flex flex-wrap justify-end gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={meta.search} className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-foreground/60"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-foreground/60"/><select aria-label="Report filter" value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground outline-none focus:border-foreground/60">{filterOptions[reportType].map(option => <option key={option}>{option}</option>)}</select></div></div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="bg-muted/30 border-b border-border">{tableHeaders[reportType].map((header, index) => <th key={header} className="px-5 py-3 text-left"><button onClick={() => toggleSort(index)} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground transition-colors">{header}<ArrowUpDown size={11} className={sort.column === index ? "text-indigo-500" : "text-muted-foreground/60"}/></button></th>)}</tr></thead><tbody>{sortedRows.map((row, index) => <tr key={`${row.primary}-${index}`} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3 text-[11px] font-medium text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.primary}</td><td className="px-5 py-3"><p className="text-[12px] font-medium text-foreground">{row.secondary}</p></td><td className="px-5 py-3 text-[11px] text-muted-foreground">{row.date}</td><td className="px-5 py-3 text-[11px] text-foreground">{row.category}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{row.amount}</td><td className="px-5 py-3"><TxStatus status={row.status}/></td></tr>)}</tbody></table></div>
         {reportRows.length === 0 && <div className="p-10 text-center"><p className="text-[13px] font-semibold text-foreground">No matching records</p><p className="mt-1 text-[12px] text-muted-foreground">Try another filter or date range to view this report's data.</p><button onClick={() => { setStatus("All"); setQuery(""); setFromDate("2026-07-01"); setToDate("2026-07-09"); }} className="mt-3 text-[12px] font-semibold text-indigo-500 hover:text-indigo-400">Clear filters</button></div>}
       </div>
     </PageLayout>
@@ -2238,7 +2249,7 @@ function AnalyticsPage() {
         <div className="bg-card border border-border rounded-2xl p-6">
           <div className="flex items-center justify-between mb-5">
             <div><p className="text-sm font-bold text-foreground">Revenue Trend</p><p className="text-[11px] text-muted-foreground mt-0.5">Daily collection volume</p></div>
-            <p className="text-lg font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>₹8.2 Cr</p>
+            <p className="text-lg font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>₹8.2 Cr</p>
           </div>
           <ResponsiveContainer width="100%" height={200}>
             <AreaChart data={REVENUE_DATA} margin={{top:4,right:0,left:-20,bottom:0}}>
@@ -2352,7 +2363,7 @@ function APIKeysPage() {
         ].map(([l,v,s,tc,bg]) => (
           <div key={l as string} className="bg-card border border-border rounded-xl p-5">
             <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center mb-3`}><Key size={14} className={tc as string}/></div>
-            <p className="text-xl font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>{v}</p>
+            <p className="text-xl font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>{v}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">{l}</p>
             <p className="text-[10px] text-muted-foreground mt-1">{s}</p>
           </div>
@@ -2390,7 +2401,7 @@ function APIKeysPage() {
                     <td className="px-5 py-3.5 text-[13px] font-medium text-foreground">{k.name}</td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] text-indigo-500" style={{fontFamily:"'JetBrains Mono',monospace"}}>{isVisible ? fullKey : maskedKey}</span>
+                        <span className="text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{isVisible ? fullKey : maskedKey}</span>
                         <button onClick={() => toggleVis(k.id)} className="opacity-0 group-hover:opacity-100 transition-opacity w-6 h-6 rounded-md bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground">
                           {isVisible ? <EyeOff size={11}/> : <Eye size={11}/>}
                         </button>
@@ -2428,13 +2439,13 @@ function APIKeysPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
           <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-5">
             <div className="flex items-center justify-between">
-              <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Create API Key</p>
+              <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Create API Key</p>
               <button onClick={() => setShowCreate(false)} className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground"><X size={13}/></button>
             </div>
             <div className="space-y-4">
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Key Name</label>
-                <input value={newKeyName} onChange={e => setNewKeyName(e.target.value)} placeholder="e.g. Mobile App" className="w-full px-3.5 py-2.5 bg-muted/40 border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50"/>
+                <input value={newKeyName} onChange={e => setNewKeyName(e.target.value)} placeholder="e.g. Mobile App" className="w-full px-3.5 py-2.5 bg-muted/40 border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60"/>
               </div>
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Environment</label>
@@ -2521,7 +2532,7 @@ function WebhooksIPPage() {
     setNewIP(""); setNewIPLabel("");
   }
 
-  const inputCls = "px-3 py-2 bg-muted/40 border border-border rounded-xl text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 transition-all";
+  const inputCls = "px-3 py-2 bg-muted/40 border border-border rounded-xl text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 transition-all";
 
   return (
     <PageLayout title="Webhooks & IP Whitelist" subtitle="Manage event delivery and access control">
@@ -2532,7 +2543,7 @@ function WebhooksIPPage() {
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-indigo-500/10 flex items-center justify-center"><Globe size={15} className="text-indigo-500"/></div>
               <div>
-                <p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Webhook Endpoints</p>
+                <p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Webhook Endpoints</p>
                 <p className="text-[11px] text-muted-foreground">{webhooks.length} endpoints configured</p>
               </div>
             </div>
@@ -2546,10 +2557,10 @@ function WebhooksIPPage() {
                       <SettleStatus status={wh.status}/>
                       <span className="text-[11px] text-muted-foreground">· {wh.successRate}% delivery · Last: {wh.lastDelivery}</span>
                     </div>
-                    <p className="text-[13px] text-indigo-500 font-medium truncate mb-2" style={{fontFamily:"'JetBrains Mono',monospace"}}>{wh.url}</p>
+                    <p className="text-[13px] text-indigo-500 font-medium truncate mb-2" style={{fontFamily:"'Geist Mono',monospace"}}>{wh.url}</p>
                     <div className="flex gap-1.5 flex-wrap">
                       {wh.events.map(e => (
-                        <span key={e} className="text-[10px] font-medium px-2 py-0.5 bg-violet-500/10 text-violet-500 border border-violet-500/20 rounded-full" style={{fontFamily:"'JetBrains Mono',monospace"}}>{e}</span>
+                        <span key={e} className="status-tag border-indigo-500/20 bg-indigo-500/10 text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{e}</span>
                       ))}
                     </div>
                   </div>
@@ -2569,7 +2580,7 @@ function WebhooksIPPage() {
           <div className="px-6 py-4 border-t border-border bg-muted/20">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-3">Add New Endpoint</p>
             <div className="flex gap-2">
-              <input value={newEndpoint} onChange={e => setNewEndpoint(e.target.value)} placeholder="https://your-domain.com/webhook" className={inputCls + " flex-1"} style={{fontFamily:"'JetBrains Mono',monospace"}}/>
+              <input value={newEndpoint} onChange={e => setNewEndpoint(e.target.value)} placeholder="https://your-domain.com/webhook" className={inputCls + " flex-1"} style={{fontFamily:"'Geist Mono',monospace"}}/>
               <button onClick={addEndpoint} className="px-4 py-2 bg-indigo-500 hover:bg-indigo-400 text-white text-[12px] font-bold rounded-xl transition-colors"><Plus size={13}/></button>
             </div>
           </div>
@@ -2581,7 +2592,7 @@ function WebhooksIPPage() {
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center"><Server size={15} className="text-emerald-500"/></div>
               <div>
-                <p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>IP Whitelist</p>
+                <p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>IP Whitelist</p>
                 <p className="text-[11px] text-muted-foreground">{ips.length} addresses · Supports CIDR notation</p>
               </div>
             </div>
@@ -2601,7 +2612,7 @@ function WebhooksIPPage() {
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2">
                         <Shield size={13} className="text-emerald-500 flex-shrink-0"/>
-                        <span className="text-[13px] font-medium text-foreground" style={{fontFamily:"'JetBrains Mono',monospace"}}>{ip.ip}</span>
+                        <span className="text-[13px] font-medium text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{ip.ip}</span>
                       </div>
                     </td>
                     <td className="px-5 py-3.5 text-[13px] text-muted-foreground">{ip.label}</td>
@@ -2620,7 +2631,7 @@ function WebhooksIPPage() {
           <div className="px-6 py-4 border-t border-border bg-muted/20">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-3">Add IP Address</p>
             <div className="flex gap-2">
-              <input value={newIP} onChange={e => setNewIP(e.target.value)} placeholder="e.g. 203.0.113.42 or 10.0.0.0/24" className={inputCls + " flex-1"} style={{fontFamily:"'JetBrains Mono',monospace"}}/>
+              <input value={newIP} onChange={e => setNewIP(e.target.value)} placeholder="e.g. 203.0.113.42 or 10.0.0.0/24" className={inputCls + " flex-1"} style={{fontFamily:"'Geist Mono',monospace"}}/>
               <input value={newIPLabel} onChange={e => setNewIPLabel(e.target.value)} placeholder="Label (optional)" className={inputCls + " w-44"}/>
               <button onClick={addIP} className="px-4 py-2 bg-indigo-500 hover:bg-indigo-400 text-white text-[12px] font-bold rounded-xl transition-colors flex items-center gap-1.5"><Plus size={13}/>Add</button>
             </div>
@@ -2641,7 +2652,7 @@ function DevelopersPage() {
   const PUB = "pk_live_3Kx9mN2vLpQ8aP4wRmS1bQ5xTnU2c";
   const SEC = "demo_secret_key_not_for_production";
   const MASK = "sk_live_••••••••••••••••••••••••••••••••";
-  const WH = "https://api.ardourlabs.io/webhooks/dexopay";
+  const WH = "https://api.ardourlabs.io/webhooks/treflopay";
   function cp(t: string, k: string) { navigator.clipboard.writeText(t); setCopied(k); setTimeout(() => setCopied(null), 1800); }
   return (
     <PageLayout title="Developers" subtitle="API keys, webhooks & SDK documentation">
@@ -2649,11 +2660,11 @@ function DevelopersPage() {
         <div className="bg-card border border-border rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2"><Key size={14} className="text-indigo-500"/><p className="text-sm font-bold text-foreground">API Keys</p></div>
-            <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-500 text-[11px] font-bold rounded-full border border-emerald-500/20">Live Mode</span>
+            <span className="status-tag border-emerald-500/20 bg-emerald-500/10 text-emerald-500">Live Mode</span>
           </div>
           {[{label:"Publishable Key",value:PUB,masked:false,key:"pub"},{label:"Secret Key",value:showSecret?SEC:MASK,masked:true,key:"sec"}].map(k => (
             <div key={k.key} className="flex items-center gap-3 p-3 bg-muted/50 border border-border rounded-xl mb-2.5 last:mb-0">
-              <div className="flex-1 min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">{k.label}</p><p className="text-[12px] text-indigo-500 truncate" style={{fontFamily:"'JetBrains Mono',monospace"}}>{k.value}</p></div>
+              <div className="flex-1 min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">{k.label}</p><p className="text-[12px] text-indigo-500 truncate" style={{fontFamily:"'Geist Mono',monospace"}}>{k.value}</p></div>
               <div className="flex gap-1.5 flex-shrink-0">
                 {k.masked && <button onClick={() => setShowSecret(s => !s)} className="w-7 h-7 rounded-lg bg-background border border-border flex items-center justify-center text-muted-foreground hover:text-foreground">{showSecret?<EyeOff size={12}/>:<Eye size={12}/>}</button>}
                 <button onClick={() => cp(k.key==="sec"?(showSecret?SEC:MASK):PUB,k.key)} className="w-7 h-7 rounded-lg bg-background border border-border flex items-center justify-center text-muted-foreground hover:text-foreground">{copied===k.key?<CheckCircle2 size={12} className="text-emerald-500"/>:<Copy size={12}/>}</button>
@@ -2664,7 +2675,7 @@ function DevelopersPage() {
         <div className="bg-card border border-border rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4"><div className="flex items-center gap-2"><Globe size={14} className="text-indigo-500"/><p className="text-sm font-bold text-foreground">Webhook Endpoint</p></div><SettleStatus status="delivered"/></div>
           <div className="flex items-center gap-2 p-3 bg-muted/50 border border-border rounded-xl mb-4">
-            <p className="text-[12px] text-indigo-500 flex-1 truncate" style={{fontFamily:"'JetBrains Mono',monospace"}}>{WH}</p>
+            <p className="text-[12px] text-indigo-500 flex-1 truncate" style={{fontFamily:"'Geist Mono',monospace"}}>{WH}</p>
             <button onClick={() => cp(WH,"wh")} className="w-7 h-7 rounded-lg bg-background border border-border flex items-center justify-center text-muted-foreground hover:text-foreground flex-shrink-0">{copied==="wh"?<CheckCircle2 size={12} className="text-emerald-500"/>:<Copy size={12}/>}</button>
           </div>
           <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Recent Deliveries</p>
@@ -2672,7 +2683,7 @@ function DevelopersPage() {
             {WEBHOOK_EVENTS.map(e => (
               <div key={e.id} className="flex items-center gap-2.5 px-3 py-2 bg-muted/40 border border-border rounded-lg text-[12px]">
                 <SettleStatus status={e.status}/>
-                <span className="text-indigo-500 flex-1" style={{fontFamily:"'JetBrains Mono',monospace"}}>{e.type}</span>
+                <span className="text-indigo-500 flex-1" style={{fontFamily:"'Geist Mono',monospace"}}>{e.type}</span>
                 <span className="text-muted-foreground">{e.timestamp}</span>
                 <span className={`w-12 text-right font-mono ${e.latency==="—"?"text-muted-foreground":"text-emerald-500"}`}>{e.latency}</span>
               </div>
@@ -2685,11 +2696,11 @@ function DevelopersPage() {
           <div className="flex items-center gap-2"><Terminal size={13} className="text-indigo-500"/><p className="text-[13px] font-bold text-foreground">Quick Start</p></div>
           <div className="flex gap-1">{["Node.js","Python","Go","Ruby"].map((l,i) => <span key={l} className={`text-[11px] px-2.5 py-1 rounded-md cursor-pointer ${i===0?"bg-indigo-500/15 text-indigo-500":"text-muted-foreground hover:text-foreground"}`}>{l}</span>)}</div>
         </div>
-        <pre className="p-5 text-[12px] leading-[1.8] overflow-x-auto bg-muted/30" style={{fontFamily:"'JetBrains Mono',monospace"}}>
+        <pre className="p-5 text-[12px] leading-[1.8] overflow-x-auto bg-muted/30" style={{fontFamily:"'Geist Mono',monospace"}}>
           <code>
-            <span className="text-muted-foreground">{"// npm install @dexopay/node"}</span>{"\n"}
-            <span className="text-violet-500">{"const "}</span><span className="text-sky-500">{"dexopay"}</span>{" = "}<span className="text-violet-500">{"require"}</span>{"("}<span className="text-emerald-500">{'"@dexopay/node"'}</span>{");\n\n"}
-            <span className="text-violet-500">{"const "}</span><span className="text-sky-500">{"client"}</span>{" = "}<span className="text-violet-500">{"new "}</span><span className="text-amber-500">{"dexopay.Client"}</span>{"("}<span className="text-emerald-500">{"process.env.DEXOPAY_SECRET_KEY"}</span>{");\n\n"}
+            <span className="text-muted-foreground">{"// npm install @treflopay/node"}</span>{"\n"}
+            <span className="text-violet-500">{"const "}</span><span className="text-sky-500">{"treflopay"}</span>{" = "}<span className="text-violet-500">{"require"}</span>{"("}<span className="text-emerald-500">{'"@treflopay/node"'}</span>{");\n\n"}
+            <span className="text-violet-500">{"const "}</span><span className="text-sky-500">{"client"}</span>{" = "}<span className="text-violet-500">{"new "}</span><span className="text-amber-500">{"treflopay.Client"}</span>{"("}<span className="text-emerald-500">{"process.env.TREFLOPAY_SECRET_KEY"}</span>{");\n\n"}
             <span className="text-violet-500">{"const "}</span><span className="text-sky-500">{"intent"}</span>{" = "}<span className="text-violet-500">{"await "}</span><span className="text-sky-500">{"client"}</span>{"."}<span className="text-amber-500">{"paymentIntents"}</span>{"."}<span className="text-amber-500">{"create"}</span>{"({\n"}
             {"  "}<span className="text-sky-500">{"amount"}</span>{"   : "}<span className="text-orange-500">{"97542"}</span>{"   "}<span className="text-muted-foreground">{"// in paise"}</span>{",\n"}
             {"  "}<span className="text-sky-500">{"currency"}</span>{" : "}<span className="text-emerald-500">{'"inr"'}</span>{",\n"}
@@ -2715,9 +2726,9 @@ function TeamPage() {
             <AvatarBadge initials={m.avatar} seed={m.name.charCodeAt(0)}/>
             <div><p className="text-[13px] font-medium text-foreground">{m.name}</p><p className="text-[10px] text-muted-foreground">{m.email}</p></div>
           </div>,
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${m.role==="Owner"?"bg-violet-500/10 text-violet-500 border-violet-500/20":"bg-muted text-muted-foreground border-border"}`}>{m.role}</span>,
+          <span className={`status-tag ${m.role==="Owner"?"border-indigo-500/20 bg-indigo-500/10 text-indigo-500":"border-border bg-muted text-muted-foreground"}`}>{m.role}</span>,
           <span className="text-[12px] text-muted-foreground">{m.lastActive}</span>,
-          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${m.status==="active"?"text-emerald-500 bg-emerald-500/10 border-emerald-500/20":"text-amber-500 bg-amber-500/10 border-amber-500/20"}`}><span className="w-1.5 h-1.5 rounded-full bg-current"/>{m.status}</span>,
+          <span className={`status-tag capitalize ${m.status==="active"?"text-emerald-500 bg-emerald-500/10 border-emerald-500/20":"text-amber-500 bg-amber-500/10 border-amber-500/20"}`}><span className="w-1.5 h-1.5 rounded-full bg-current"/>{m.status}</span>,
           <span className="text-[12px] text-muted-foreground">{m.since}</span>,
           m.role !== "Owner" ? <Btn variant="ghost" size="sm">Remove</Btn> : <span/>,
         ])}
@@ -2747,7 +2758,7 @@ function SettingsPage() {
     {label:"Payout initiated",    desc:"When funds are sent to your bank",  on:true},
     {label:"Dispute opened",      desc:"When a chargeback is initiated",    on:true},
     {label:"Weekly digest",       desc:"Weekly payment activity summary",   on:false},
-    {label:"Product updates",     desc:"New features from DexoPay",         on:false},
+    {label:"Product updates",     desc:"New features from Treflo Pay",         on:false},
   ];
   const SECURITY = [
     {title:"Two-Factor Authentication", desc:"Enabled via authenticator app.",          status:"Enabled",     sc:"text-emerald-500", action:"Manage 2FA"},
@@ -2762,7 +2773,7 @@ function SettingsPage() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-background">
       <div className="flex items-center justify-between px-8 py-[18px] border-b border-border flex-shrink-0">
-        <div><h1 className="text-[17px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Settings</h1><p className="text-[12px] text-muted-foreground mt-0.5">Manage your account and preferences</p></div>
+        <div><h1 className="text-[17px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Settings</h1><p className="text-[12px] text-muted-foreground mt-0.5">Manage your account and preferences</p></div>
       </div>
       <div className="flex flex-1 overflow-hidden">
         <div className="w-52 border-r border-border p-4 flex-shrink-0 bg-background">
@@ -2779,7 +2790,7 @@ function SettingsPage() {
               <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
                 <p className="text-sm font-bold text-foreground">Business Information</p>
                 {[["Business Name","Ardour Labs","text"],["Website URL","https://ardourlabs.io","url"],["Support Email","support@ardourlabs.io","email"],["Business Category","Software & SaaS","text"],["Country","India","text"]].map(([l,v,t]) => (
-                  <div key={l as string}><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">{l}</label><input defaultValue={v as string} type={t as string} className="w-full px-3.5 py-2.5 bg-muted/50 border border-border rounded-xl text-[13px] text-foreground focus:outline-none focus:border-indigo-500/50 transition-all"/></div>
+                  <div key={l as string}><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">{l}</label><input defaultValue={v as string} type={t as string} className="w-full px-3.5 py-2.5 bg-muted/50 border border-border rounded-xl text-[13px] text-foreground focus:outline-none focus:border-foreground/60 transition-all"/></div>
                 ))}
               </div>
               <Btn variant="primary">Save Changes</Btn>
@@ -2790,7 +2801,7 @@ function SettingsPage() {
               <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
                 <p className="text-sm font-bold text-foreground">Payout Bank Account</p>
                 {[["Account Holder","Ardour Labs"],["Bank Name","HDFC Bank"],["Account Number","•••• •••• 4821"],["IFSC Code","HDFC0001234"]].map(([l,v]) => (
-                  <div key={l as string}><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">{l}</label><input defaultValue={v as string} className="w-full px-3.5 py-2.5 bg-muted/50 border border-border rounded-xl text-[13px] text-foreground focus:outline-none focus:border-indigo-500/50 transition-all"/></div>
+                  <div key={l as string}><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">{l}</label><input defaultValue={v as string} className="w-full px-3.5 py-2.5 bg-muted/50 border border-border rounded-xl text-[13px] text-foreground focus:outline-none focus:border-foreground/60 transition-all"/></div>
                 ))}
                 <div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Payout Schedule</label>
                   <div className="flex gap-2">{["Daily","Weekly","Manual"].map(s => <button key={s} className={`flex-1 py-2 rounded-xl text-[13px] font-medium border transition-colors ${s==="Daily"?"bg-indigo-500 text-white border-indigo-500":"border-border text-muted-foreground hover:text-foreground"}`}>{s}</button>)}</div>
@@ -2875,7 +2886,7 @@ function KYCToast({ onDismiss, onComplete }: { onDismiss: () => void; onComplete
     { label: "Bank Account Verification",done: false },
   ];
   return (
-    <div className="fixed bottom-44 right-6 z-50 w-[320px]">
+    <div className="fixed bottom-44 right-6 z-50 hidden w-[320px] sm:block">
       <div className="bg-card rounded-2xl border border-amber-500/30 shadow-2xl overflow-hidden" style={{boxShadow:"0 16px 48px rgba(0,0,0,0.25), 0 0 0 1px rgba(245,158,11,0.12)"}}>
         <div className="h-0.5 bg-gradient-to-r from-amber-500 via-orange-400 to-amber-500"/>
         <div className="p-4">
@@ -2894,7 +2905,7 @@ function KYCToast({ onDismiss, onComplete }: { onDismiss: () => void; onComplete
                   : <Clock size={14} className="text-amber-500 flex-shrink-0"/>
                 }
                 <span className={`text-[12px] font-medium ${s.done ? "text-muted-foreground line-through" : "text-foreground"}`}>{s.label}</span>
-                {!s.done && i === 1 && <span className="ml-auto text-[9px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded-full uppercase tracking-wide">Next</span>}
+                {!s.done && i === 1 && <span className="status-tag ml-auto border-amber-500/20 bg-amber-500/10 uppercase text-amber-500">Next</span>}
               </div>
             ))}
           </div>
@@ -2940,7 +2951,7 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
 
   const isLastStep = activeStep === STEPS.length - 1;
 
-  const inputCls = "w-full px-3.5 py-2.5 bg-muted/50 border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 transition-all";
+  const inputCls = "w-full px-3.5 py-2.5 bg-muted/50 border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 transition-all";
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col" style={{backgroundColor:"var(--background)"}}>
@@ -2949,7 +2960,7 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-xl bg-amber-500/15 flex items-center justify-center"><ShieldCheck size={16} className="text-amber-500"/></div>
           <div>
-            <h1 className="text-[17px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>KYC Verification</h1>
+            <h1 className="text-[17px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>KYC Verification</h1>
             <p className="text-[11px] text-muted-foreground">1 of 3 steps complete · Ardour Labs</p>
           </div>
         </div>
@@ -3001,7 +3012,7 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
             {activeStep === 0 && (
               <div className="max-w-lg space-y-5">
                 <div>
-                  <h2 className="text-[20px] font-bold text-foreground mb-1" style={{fontFamily:"'Outfit',sans-serif"}}>Business Registration</h2>
+                  <h2 className="text-[20px] font-bold text-foreground mb-1" style={{fontFamily:"'Geist',sans-serif"}}>Business Registration</h2>
                   <p className="text-[13px] text-muted-foreground">Your business registration documents have been verified.</p>
                 </div>
                 <div className="bg-emerald-500/8 border border-emerald-500/20 rounded-2xl p-5 flex items-start gap-3">
@@ -3026,7 +3037,7 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
             {activeStep === 1 && (
               <div className="max-w-lg space-y-6">
                 <div>
-                  <h2 className="text-[20px] font-bold text-foreground mb-1" style={{fontFamily:"'Outfit',sans-serif"}}>Director / Proprietor ID</h2>
+                  <h2 className="text-[20px] font-bold text-foreground mb-1" style={{fontFamily:"'Geist',sans-serif"}}>Director / Proprietor ID</h2>
                   <p className="text-[13px] text-muted-foreground">Provide a government-issued identity document of the primary business owner or director.</p>
                 </div>
                 <div className="space-y-4">
@@ -3040,7 +3051,7 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">{docType === "aadhaar" ? "Aadhaar Number" : docType === "pan" ? "PAN Number" : "Passport Number"}</label>
-                    <input placeholder={docType === "aadhaar" ? "XXXX XXXX XXXX" : docType === "pan" ? "ABCDE1234F" : "A1234567"} className={inputCls} style={docType !== "passport" ? {fontFamily:"'JetBrains Mono',monospace",letterSpacing:"0.08em"} : {}}/>
+                    <input placeholder={docType === "aadhaar" ? "XXXX XXXX XXXX" : docType === "pan" ? "ABCDE1234F" : "A1234567"} className={inputCls} style={docType !== "passport" ? {fontFamily:"'Geist Mono',monospace",letterSpacing:"0.08em"} : {}}/>
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Full Name (as on document)</label>
@@ -3070,7 +3081,7 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
             {activeStep === 2 && (
               <div className="max-w-lg space-y-6">
                 <div>
-                  <h2 className="text-[20px] font-bold text-foreground mb-1" style={{fontFamily:"'Outfit',sans-serif"}}>Bank Account Verification</h2>
+                  <h2 className="text-[20px] font-bold text-foreground mb-1" style={{fontFamily:"'Geist',sans-serif"}}>Bank Account Verification</h2>
                   <p className="text-[13px] text-muted-foreground">Add your settlement bank account. We'll send a ₹1 penny deposit to verify ownership.</p>
                 </div>
                 <div className="space-y-4">
@@ -3081,17 +3092,17 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Account Number</label>
-                      <input placeholder="0000 0000 0000" className={inputCls} style={{fontFamily:"'JetBrains Mono',monospace"}}/>
+                      <input placeholder="0000 0000 0000" className={inputCls} style={{fontFamily:"'Geist Mono',monospace"}}/>
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Confirm Account Number</label>
-                      <input placeholder="0000 0000 0000" className={inputCls} style={{fontFamily:"'JetBrains Mono',monospace"}}/>
+                      <input placeholder="0000 0000 0000" className={inputCls} style={{fontFamily:"'Geist Mono',monospace"}}/>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">IFSC Code</label>
-                      <input placeholder="HDFC0001234" className={inputCls} style={{fontFamily:"'JetBrains Mono',monospace"}}/>
+                      <input placeholder="HDFC0001234" className={inputCls} style={{fontFamily:"'Geist Mono',monospace"}}/>
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Bank Name</label>
@@ -3246,7 +3257,7 @@ function AskDex() {
       {/* Trigger button — Siri-style orb */}
       <button
         onClick={openChat}
-        className="fixed z-40 flex flex-col items-center gap-1.5 group"
+        className="fixed z-40 hidden flex-col items-center gap-1.5 group sm:flex"
         style={{ bottom: 24, right: 24, background: "none", border: "none", padding: 0, outline: "none" }}
       >
         {/* Orb */}
@@ -3286,7 +3297,7 @@ function AskDex() {
         <span
           className="text-[11px] font-bold text-gray-700 px-3 py-1 rounded-full"
           style={{
-            fontFamily: "'Outfit',sans-serif",
+            fontFamily: "'Geist',sans-serif",
             background: "rgba(255,255,255,0.92)",
             boxShadow: "0 2px 8px rgba(0,0,0,0.10)",
             letterSpacing: "0.03em",
@@ -3353,7 +3364,7 @@ function AskDex() {
                   <div className="absolute inset-0 rounded-full" style={{ background:"radial-gradient(ellipse at 45% 20%, rgba(255,255,255,0.18) 0%, transparent 60%)" }}/>
                 </div>
                 <div>
-                  <p className="text-[14px] font-bold text-foreground leading-none" style={{fontFamily:"'Outfit',sans-serif"}}>DexAI</p>
+                  <p className="text-[14px] font-bold text-foreground leading-none" style={{fontFamily:"'Geist',sans-serif"}}>DexAI</p>
                   <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"/>
                     Payment Intelligence
@@ -3388,7 +3399,7 @@ function AskDex() {
                     </div>
                   </div>
                   <div className="text-center">
-                    <p className="text-[13px] font-semibold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Connecting to DexAI</p>
+                    <p className="text-[13px] font-semibold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Connecting to DexAI</p>
                     <p className="text-[11px] text-muted-foreground mt-1 flex items-center justify-center gap-1">
                       Loading payment data
                       {[0,1,2].map(i => (
@@ -3402,7 +3413,7 @@ function AskDex() {
                   {messages.length === 0 && (
                     <div className="space-y-4">
                       <div className="text-center pt-2 pb-1">
-                        <p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Hi, I'm DexAI!</p>
+                        <p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Hi, I'm DexAI!</p>
                         <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">Ask me anything about payments, balance, reports, or transactions.</p>
                       </div>
                       <div>
@@ -3472,7 +3483,7 @@ function AskDex() {
                     onChange={e => setInput(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
                     placeholder="Ask about payments, balance, reports…"
-                    className="flex-1 px-3.5 py-2 bg-muted border border-border rounded-xl text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 transition-all"
+                    className="flex-1 px-3.5 py-2 bg-muted border border-border rounded-xl text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 transition-all"
                   />
                   <button
                     onClick={() => send(input)}
@@ -3483,7 +3494,7 @@ function AskDex() {
                     <Send size={13}/>
                   </button>
                 </div>
-                <p className="text-[9.5px] text-muted-foreground mt-1.5 text-center opacity-60">Powered by DexoPay · Live payment data</p>
+                <p className="text-[9.5px] text-muted-foreground mt-1.5 text-center opacity-60">Powered by Treflo Pay · Live payment data</p>
               </div>
             )}
           </div>
@@ -3526,7 +3537,7 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
           <div>
-            <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>Notifications</p>
+            <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Notifications</p>
             {unread > 0 && <p className="text-[11px] text-muted-foreground mt-0.5">{unread} unread</p>}
           </div>
           <div className="flex items-center gap-2">
@@ -3590,7 +3601,6 @@ const HELP_CATEGORIES = [
   { id:"api",             label:"API & Integrations",     Icon: Code2          },
   { id:"kyc",             label:"Account & KYC",          Icon: ShieldCheck    },
   { id:"billing",         label:"Billing & Plans",        Icon: IndianRupee    },
-  { id:"contact",         label:"Contact Support",        Icon: MessageSquare  },
 ];
 
 const HELP_CONTENT: Record<string, { articles: { title: string; body: string }[]; faq: { q: string; a: string }[] }> = {
@@ -3602,17 +3612,17 @@ const HELP_CONTENT: Record<string, { articles: { title: string; body: string }[]
     ],
     faq: [
       { q:"How long does KYC take?", a:"KYC is typically approved within 1–2 business days after all documents are submitted. You'll receive an email notification once approved." },
-      { q:"Can I use DexoPay without completing KYC?", a:"You can explore the dashboard in sandbox mode, but live payments require full KYC verification as per RBI guidelines." },
+      { q:"Can I use Treflo Pay without completing KYC?", a:"You can explore the dashboard in sandbox mode, but live payments require full KYC verification as per RBI guidelines." },
     ],
   },
   "payments": {
     articles: [
-      { title:"Accepting UPI payments", body:"DexoPay supports UPI collect, UPI QR, and UPI intent flows. UPI payments settle T+1. Success rates average 98.8% — one of the highest in the industry. Enable UPI autopay for recurring subscriptions." },
+      { title:"Accepting UPI payments", body:"Treflo Pay supports UPI collect, UPI QR, and UPI intent flows. UPI payments settle T+1. Success rates average 98.8% — one of the highest in the industry. Enable UPI autopay for recurring subscriptions." },
       { title:"Card payment processing", body:"Accept Visa, Mastercard, RuPay, and Amex. 3D Secure is enabled by default. For international cards, ensure your account is enabled for cross-border payments (requires additional KYC)." },
       { title:"Payment links & QR codes", body:"Create shareable payment links from Commerce → Payment Links. Set an amount, expiry, and max uses. QR codes can be downloaded and printed for in-store use." },
     ],
     faq: [
-      { q:"What is the payment success rate?", a:"DexoPay's average success rate is 98.8%, compared to the industry average of 96.5%. Razorpay gateway leads at 98.9%." },
+      { q:"What is the payment success rate?", a:"Treflo Pay's average success rate is 98.8%, compared to the industry average of 96.5%. Razorpay gateway leads at 98.9%." },
       { q:"Why did a payment fail?", a:"Common reasons: insufficient balance (41%), network timeout (28%), bank server error (19%). Enable retry logic for timeouts in your integration settings." },
     ],
   },
@@ -3629,24 +3639,24 @@ const HELP_CONTENT: Record<string, { articles: { title: string; body: string }[]
   },
   "wallet": {
     articles: [
-      { title:"Loading your wallet", body:"Transfer funds from any bank account using NEFT, IMPS, or RTGS to your DexoPay virtual account. IMPS credits are instant; NEFT takes 30 min–2 hours depending on your bank." },
+      { title:"Loading your wallet", body:"Transfer funds from any bank account using NEFT, IMPS, or RTGS to your Treflo Pay virtual account. IMPS credits are instant; NEFT takes 30 min–2 hours depending on your bank." },
       { title:"Daily limits", body:"Default daily wallet usage limit is ₹10 lakh. This covers both payouts and settlement transfers. Limits reset at midnight IST. Contact support to increase your limit." },
       { title:"Wallet security", body:"All wallet transactions require 2FA for amounts above ₹1 lakh. Suspicious activity triggers an automatic freeze and notifies the account owner via email and SMS." },
     ],
     faq: [
-      { q:"How do I increase my daily limit?", a:"Email support@dexopay.in with your business justification and expected transaction volume. Increases are processed within 2 business days." },
+      { q:"How do I increase my daily limit?", a:"Email support@treflopay.in with your business justification and expected transaction volume. Increases are processed within 2 business days." },
       { q:"What happens to unused wallet balance?", a:"Unused balance carries forward indefinitely. There are no expiry or maintenance fees. You can withdraw to your bank account at any time." },
     ],
   },
   "api": {
     articles: [
       { title:"API authentication", body:"All API requests require a Bearer token in the Authorization header. Use your live key (pk_live_*) for production and test key (pk_test_*) for development. Never expose keys client-side." },
-      { title:"Webhooks setup", body:"Register webhook endpoints under Developer → Webhooks. DexoPay sends signed POST requests for events like payment.succeeded, payout.created, settlement.processed. Verify the X-DexoPay-Signature header." },
+      { title:"Webhooks setup", body:"Register webhook endpoints under Developer → Webhooks. Treflo Pay sends signed POST requests for events like payment.succeeded, payout.created, settlement.processed. Verify the X-TrefloPay-Signature header." },
       { title:"API rate limits", body:"Default rate limit: 1,000 requests/minute per API key. Bulk endpoints (payouts, reports) are limited to 100 requests/minute. Exceeding limits returns HTTP 429 with a Retry-After header." },
     ],
     faq: [
       { q:"How do I test without using real money?", a:"Use test mode API keys (pk_test_*). Test transactions don't move real funds. Use card number 4111 1111 1111 1111 for successful test payments." },
-      { q:"My webhook isn't receiving events — why?", a:"Check that your endpoint returns HTTP 200 within 5 seconds. DexoPay retries failed deliveries up to 5 times with exponential backoff. Check your server logs for 4xx/5xx responses." },
+      { q:"My webhook isn't receiving events — why?", a:"Check that your endpoint returns HTTP 200 within 5 seconds. Treflo Pay retries failed deliveries up to 5 times with exponential backoff. Check your server logs for 4xx/5xx responses." },
     ],
   },
   "kyc": {
@@ -3656,15 +3666,15 @@ const HELP_CONTENT: Record<string, { articles: { title: string; body: string }[]
       { title:"Changing your bank account", body:"To update your settlement bank account, submit a new cancelled cheque and a signed bank change request letter on company letterhead. Changes take 3–5 business days to verify." },
     ],
     faq: [
-      { q:"Is my data secure?", a:"Yes. DexoPay is SOC 2 Type II certified and PCI DSS Level 1 compliant. All documents are encrypted at rest (AES-256) and in transit (TLS 1.3). Documents are never shared with third parties." },
-      { q:"What if my business type isn't listed?", a:"Contact support@dexopay.in with your business registration type. We support all RBI-recognized entities including LLPs, partnerships, trusts, and NGOs." },
+      { q:"Is my data secure?", a:"Yes. Treflo Pay is SOC 2 Type II certified and PCI DSS Level 1 compliant. All documents are encrypted at rest (AES-256) and in transit (TLS 1.3). Documents are never shared with third parties." },
+      { q:"What if my business type isn't listed?", a:"Contact support@treflopay.in with your business registration type. We support all RBI-recognized entities including LLPs, partnerships, trusts, and NGOs." },
     ],
   },
   "billing": {
     articles: [
       { title:"Understanding your plan", body:"Your subscription includes a monthly transaction limit, team seats, and feature access. Usage resets on your billing date each month. Overages are billed at ₹0.50 per additional transaction." },
       { title:"Upgrading or downgrading", body:"Upgrade takes effect immediately with prorated billing. Downgrading takes effect at the start of your next billing cycle. You won't lose data when downgrading." },
-      { title:"Transaction fees", body:"DexoPay charges 1.9% + ₹2 per successful payment for most methods. UPI is 0.9%. International cards are 3.5% + ₹15. Bulk payouts are ₹5 per recipient. Volume discounts available." },
+      { title:"Transaction fees", body:"Treflo Pay charges 1.9% + ₹2 per successful payment for most methods. UPI is 0.9%. International cards are 3.5% + ₹15. Bulk payouts are ₹5 per recipient. Volume discounts available." },
     ],
     faq: [
       { q:"How do I get a tax invoice?", a:"Invoices are auto-generated on your billing date and available under Settings → Billing. They include your GSTIN and comply with Indian e-invoicing requirements." },
@@ -3677,8 +3687,9 @@ const HELP_CONTENT: Record<string, { articles: { title: string; body: string }[]
   },
 };
 
-function HelpSupportPage({ onClose }: { onClose: () => void }) {
+function HelpSupportPage() {
   const { isDark } = useTheme();
+  const [activeTab, setActiveTab] = useState<"help" | "contact">("help");
   const [activeCategory, setActiveCategory] = useState("getting-started");
   const [openFaq, setOpenFaq] = useState<number|null>(null);
   const [issueType, setIssueType] = useState("");
@@ -3686,244 +3697,240 @@ function HelpSupportPage({ onClose }: { onClose: () => void }) {
   const [subject, setSubject] = useState("");
   const [msg, setMsg] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [searchQ, setSearchQ] = useState("");
 
   const content = HELP_CONTENT[activeCategory];
-  const inputCls = `w-full px-3.5 py-2.5 border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 transition-all ${isDark?"bg-muted":"bg-muted/40"}`;
+  const activeCategoryMeta = HELP_CATEGORIES.find(category => category.id === activeCategory)!;
+  const inputCls = "w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/60";
+  const fieldLabelCls = "mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col" style={{ backgroundColor:"var(--background)" }}>
-      {/* Header */}
-      <div className="flex items-center justify-between px-8 py-4 border-b border-border flex-shrink-0 bg-background">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-500/10 flex items-center justify-center">
-            <HelpCircle size={18} className="text-indigo-500"/>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <div className="flex flex-shrink-0 items-start justify-between border-b border-border bg-background px-6 py-4 lg:px-8">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-[21px] font-semibold text-foreground">Help & Support</h1>
+            <span className="status-tag border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
+              <span className="h-1.5 w-1.5 rounded-full bg-current"/>
+              All systems operational
+            </span>
           </div>
-          <div>
-            <h1 className="text-[17px] font-bold text-foreground leading-none" style={{fontFamily:"'Outfit',sans-serif"}}>Help & Support</h1>
-            <p className="text-[11px] text-muted-foreground mt-0.5">DexoPay Support Center · v2.4</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-1.5 flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"/>
-            <p className="text-[11px] font-semibold text-emerald-600">All systems operational</p>
-          </div>
-          <button onClick={onClose} className="w-9 h-9 rounded-xl bg-muted border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"><X size={15}/></button>
+          <p className="mt-1 text-[12px] text-muted-foreground">Find product guidance or contact the Treflo Pay support team.</p>
         </div>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left sidebar — categories */}
-        <div className="w-64 flex-shrink-0 border-r border-border flex flex-col overflow-y-auto py-4" style={{backgroundColor:"var(--sidebar)", scrollbarWidth:"none"}}>
-          {/* Search */}
-          <div className="px-4 mb-4">
-            <div className="relative">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"/>
-              <input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="Search help…" className={`w-full pl-9 pr-3 py-2 text-[12px] border border-border rounded-xl placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 transition-all ${isDark?"bg-white/[0.04] text-foreground":"bg-black/[0.03] text-foreground"}`}/>
+      <div className="flex flex-shrink-0 gap-1 border-b border-border bg-background px-6 lg:px-8">
+        {[
+          { id:"help" as const, label:"Help & support" },
+          { id:"contact" as const, label:"Contact support" },
+        ].map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold transition-colors ${activeTab === tab.id ? "border-indigo-500 text-indigo-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "help" ? (
+        <main className="min-h-0 flex-1 overflow-y-auto" style={{ scrollbarWidth:"thin" }}>
+          <div className="grid max-w-[1120px] gap-6 px-6 py-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:px-8">
+          <aside className="space-y-4">
+            <div>
+              <h2 className="text-[15px] font-semibold text-foreground">Help categories</h2>
+              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">Browse guidance by product area.</p>
             </div>
-          </div>
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+              {HELP_CATEGORIES.map(({ id, label, Icon }) => {
+                const selected = activeCategory === id;
+                const categoryContent = HELP_CONTENT[id];
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => { setActiveCategory(id); setOpenFaq(null); }}
+                    className={`group flex w-full items-center gap-3 border-t border-border px-4 py-3 text-left text-[12px] font-normal first:border-t-0 transition-colors ${selected ? "bg-indigo-500/10 text-indigo-500" : `${isDark ? "hover:bg-white/[0.025]" : "hover:bg-black/[0.02]"} text-foreground`}`}
+                  >
+                    <Icon size={14} className={selected ? "text-indigo-500" : "text-muted-foreground"}/>
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    <span className={`text-[10px] ${selected ? "text-indigo-500" : "text-muted-foreground"}`}>{categoryContent.articles.length + categoryContent.faq.length}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground px-5 mb-2">Categories</p>
-          {HELP_CATEGORIES.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              onClick={() => { setActiveCategory(id); setOpenFaq(null); setSubmitted(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-all rounded-xl mx-2 mb-0.5 ${activeCategory === id
-                ? "bg-indigo-500/10 text-indigo-500"
-                : `text-muted-foreground ${isDark?"hover:bg-white/[0.05] hover:text-foreground":"hover:bg-black/[0.04] hover:text-foreground"}`
-              }`}
-              style={{width:"calc(100% - 16px)"}}
-            >
-              <Icon size={15} className={activeCategory === id ? "text-indigo-500" : ""}/>
-              <span className="text-[13px] font-medium">{label}</span>
-              {id === "contact" && <span className="ml-auto w-2 h-2 rounded-full bg-emerald-500"/>}
-            </button>
-          ))}
+            <div className="rounded-2xl border border-border bg-muted/25 p-4">
+              <p className="text-[11px] font-medium text-foreground">Need a specialist?</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Create a request with transaction IDs and supporting files for a faster response.</p>
+              <button type="button" onClick={() => setActiveTab("contact")} className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo-500 hover:text-indigo-400">
+                Contact support <ChevronRight size={12}/>
+              </button>
+            </div>
+          </aside>
 
-          {/* Quick contact strip */}
-          <div className="mt-auto mx-4 mt-6 pt-4 border-t border-border space-y-2">
-            {[
-              { icon:Mail,  label:"support@dexopay.in", sub:"Email support" },
-              { icon:Phone, label:"+91 1800-DEX-0PAY",  sub:"Mon–Sat, 9–6 PM" },
-            ].map(({ icon: Icon, label, sub }) => (
-              <div key={label} className="flex items-start gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-indigo-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Icon size={12} className="text-indigo-500"/>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-foreground">{label}</p>
-                  <p className="text-[10px] text-muted-foreground">{sub}</p>
-                </div>
+          <section className="min-w-0">
+            <div>
+              <div className="border-b border-border pb-5">
+                    <h2 className="text-[19px] font-semibold text-foreground">{activeCategoryMeta.label}</h2>
+                    <p className="mt-1 text-[12px] text-muted-foreground">{content.articles.length} guides and {content.faq.length} frequently asked questions</p>
               </div>
-            ))}
-          </div>
-        </div>
 
-        {/* Right content */}
-        <div className="flex-1 overflow-y-auto" style={{scrollbarWidth:"thin"}}>
-          {activeCategory === "contact" ? (
-            /* ── Contact Support ── */
-            <div className="max-w-2xl mx-auto px-8 py-8">
-              {submitted ? (
-                <div className="text-center py-16">
-                  <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center mx-auto mb-5">
-                    <CheckCircle2 size={28} className="text-emerald-500"/>
+                <div className="grid gap-8 py-7">
+                  {content.articles.length > 0 && (
+                    <section>
+                      <div className="mb-3 flex items-center justify-between">
+                        <h3 className="text-[13px] font-semibold text-foreground">Guides</h3>
+                        <span className="text-[10px] text-muted-foreground">{content.articles.length} articles</span>
+                      </div>
+                      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                        {content.articles.map((article, index) => (
+                          <article key={article.title} className={`flex gap-3 px-5 py-4 ${index ? "border-t border-border" : ""}`}>
+                            <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                              <FileText size={13}/>
+                            </div>
+                            <div>
+                              <h4 className="text-[13px] font-medium text-foreground">{article.title}</h4>
+                              <p className="mt-1.5 max-w-3xl text-[12px] leading-5 text-muted-foreground">{article.body}</p>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {content.faq.length > 0 && (
+                    <section>
+                      <div className="mb-3 flex items-center justify-between">
+                        <h3 className="text-[13px] font-semibold text-foreground">Frequently asked questions</h3>
+                        <span className="text-[10px] text-muted-foreground">{content.faq.length} questions</span>
+                      </div>
+                      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                        {content.faq.map((item, index) => (
+                          <div key={item.q} className={index ? "border-t border-border" : ""}>
+                            <button
+                              type="button"
+                              onClick={() => setOpenFaq(openFaq === index ? null : index)}
+                              className={`flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors ${isDark ? "hover:bg-white/[0.025]" : "hover:bg-black/[0.02]"}`}
+                            >
+                              <span className="text-[12px] font-medium text-foreground">{item.q}</span>
+                              <ChevronDown size={14} className={`flex-shrink-0 text-muted-foreground transition-transform ${openFaq === index ? "rotate-180" : ""}`}/>
+                            </button>
+                            {openFaq === index && <p className="border-t border-border bg-muted/20 px-5 py-4 text-[12px] leading-5 text-muted-foreground">{item.a}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </div>
+            </div>
+          </section>
+          </div>
+        </main>
+      ) : (
+        <main className="min-h-0 flex-1 overflow-y-auto" style={{ scrollbarWidth:"thin" }}>
+          <div className="grid max-w-[1120px] gap-6 px-8 py-7 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <aside className="space-y-4">
+              <div>
+                <h2 className="text-[19px] font-semibold text-foreground">Contact support</h2>
+                <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">Share the issue, affected product, and relevant references. We’ll route your request to the right specialist.</p>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                {[
+                  { label:"Email support", value:"support@treflopay.in", meta:"Within 24 hours", Icon:Mail },
+                  { label:"Live chat", value:"Available now", meta:"Usually under 5 minutes", Icon:MessageSquare },
+                  { label:"Phone support", value:"+91 1800-DEX-0PAY", meta:"Mon–Sat, 9 AM–6 PM", Icon:Phone },
+                ].map((channel, index) => (
+                  <div key={channel.label} className={`flex gap-3 px-4 py-4 ${index ? "border-t border-border" : ""}`}>
+                    <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-500"><channel.Icon size={14}/></div>
+                    <div>
+                      <p className="text-[11px] text-muted-foreground">{channel.label}</p>
+                      <p className="mt-0.5 text-[12px] font-medium text-foreground">{channel.value}</p>
+                      <p className="mt-0.5 text-[10px] text-muted-foreground">{channel.meta}</p>
+                    </div>
                   </div>
-                  <h2 className="text-[22px] font-bold text-foreground mb-2" style={{fontFamily:"'Outfit',sans-serif"}}>Request submitted!</h2>
-                  <p className="text-[13px] text-muted-foreground mb-1">Ticket ID: <span className="font-mono font-semibold text-foreground">TKT-{Math.floor(Math.random()*90000+10000)}</span></p>
-                  <p className="text-[13px] text-muted-foreground mb-6">Our team will respond within {priority === "urgent" ? "2 hours" : "24 hours"}.</p>
-                  <button onClick={() => setSubmitted(false)} className="px-6 py-2.5 rounded-xl text-[13px] font-bold text-white" style={{background:"linear-gradient(135deg,#6366F1,#8B5CF6)"}}>Submit another request</button>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-border bg-muted/25 p-4">
+                <p className="text-[11px] font-medium text-foreground">Before submitting</p>
+                <ul className="mt-2.5 space-y-2 text-[10px] leading-4 text-muted-foreground">
+                  <li>Include payment, payout, or settlement IDs.</li>
+                  <li>Add the exact error and timestamp.</li>
+                  <li>Attach screenshots without sensitive credentials.</li>
+                </ul>
+              </div>
+            </aside>
+
+            <section className="min-w-0">
+              {submitted ? (
+                <div className="rounded-2xl border border-border bg-card px-8 py-16 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500"><CheckCircle2 size={22}/></div>
+                  <h2 className="mt-4 text-[18px] font-semibold text-foreground">Support request submitted</h2>
+                  <p className="mt-2 text-[12px] text-muted-foreground">Ticket <span className="font-medium text-foreground">TKT-84317</span> has been sent to our {issueType || "support"} team.</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">Expected first response: {priority === "urgent" ? "within 2 hours" : priority === "high" ? "within 6 hours" : "within 24 hours"}.</p>
+                  <button type="button" onClick={() => { setSubmitted(false); setSubject(""); setMsg(""); }} className="mt-6 h-9 rounded-xl border border-border bg-card px-4 text-[12px] font-medium text-foreground hover:bg-muted">Create another request</button>
                 </div>
               ) : (
-                <>
-                  <h2 className="text-[20px] font-bold text-foreground mb-1" style={{fontFamily:"'Outfit',sans-serif"}}>Contact Support</h2>
-                  <p className="text-[13px] text-muted-foreground mb-6">Fill in the details below and our team will get back to you.</p>
-
-                  {/* Response time badges */}
-                  <div className="grid grid-cols-3 gap-3 mb-6">
-                    {[
-                      { label:"Email",    time:"< 24 hrs",  icon:Mail,    color:"text-indigo-500",  bg:"bg-indigo-500/10"  },
-                      { label:"Live Chat",time:"< 5 min",   icon:MessageSquare, color:"text-emerald-500", bg:"bg-emerald-500/10" },
-                      { label:"Phone",    time:"Instant",   icon:Phone,   color:"text-violet-500",  bg:"bg-violet-500/10"  },
-                    ].map(({ label, time, icon: Icon, color, bg }) => (
-                      <div key={label} className="border border-border rounded-2xl p-4 text-center">
-                        <div className={`w-9 h-9 ${bg} rounded-xl flex items-center justify-center mx-auto mb-2`}><Icon size={16} className={color}/></div>
-                        <p className="text-[13px] font-semibold text-foreground">{label}</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">{time} response</p>
-                      </div>
-                    ))}
+                <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                  <div className="border-b border-border px-5 py-4">
+                    <h3 className="text-[14px] font-semibold text-foreground">Create a support request</h3>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Fields marked with an asterisk are required.</p>
                   </div>
-
-                  <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-4 p-5">
+                    <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Issue Type</label>
-                        <select value={issueType} onChange={e => setIssueType(e.target.value)} className={inputCls + " appearance-none"}>
-                          <option value="">Select category…</option>
-                          {["Payment issue","Settlement delay","API / Integration","Account & KYC","Billing & Subscription","Payout failure","Other"].map(o => <option key={o}>{o}</option>)}
+                        <label className={fieldLabelCls}>Issue type *</label>
+                        <select value={issueType} onChange={event => setIssueType(event.target.value)} className={`${inputCls} appearance-none`}>
+                          <option value="">Select a category</option>
+                          {["Payment issue","Settlement delay","API / Integration","Account & KYC","Billing & Subscription","Payout failure","Other"].map(option => <option key={option}>{option}</option>)}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Priority</label>
-                        <div className="flex gap-2">
-                          {[["normal","Normal"],["high","High"],["urgent","Urgent"]].map(([v,l]) => (
-                            <button key={v} onClick={() => setPriority(v)} className={`flex-1 py-2 rounded-xl text-[12px] font-semibold border transition-all ${priority === v ? v === "urgent" ? "bg-rose-500 border-rose-500 text-white" : v === "high" ? "bg-amber-500 border-amber-500 text-white" : "bg-indigo-500 border-indigo-500 text-white" : "border-border text-muted-foreground hover:text-foreground"}`}>{l}</button>
-                          ))}
-                        </div>
+                        <label className={fieldLabelCls}>Priority</label>
+                        <select value={priority} onChange={event => setPriority(event.target.value)} className={`${inputCls} appearance-none`}>
+                          <option value="normal">Normal · within 24 hours</option>
+                          <option value="high">High · within 6 hours</option>
+                          <option value="urgent">Urgent · within 2 hours</option>
+                        </select>
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Subject</label>
-                      <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Brief summary of your issue" className={inputCls}/>
+                      <label className={fieldLabelCls}>Subject *</label>
+                      <input value={subject} onChange={event => setSubject(event.target.value)} placeholder="Briefly describe the issue" className={inputCls}/>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Description</label>
-                      <textarea value={msg} onChange={e => setMsg(e.target.value)} rows={5} placeholder="Describe your issue in detail. Include any error messages, transaction IDs, or relevant timestamps…" className={inputCls + " resize-none"}/>
+                      <label className={fieldLabelCls}>Description *</label>
+                      <textarea value={msg} onChange={event => setMsg(event.target.value)} maxLength={2000} rows={6} placeholder="Include what happened, when it happened, and any relevant transaction or request IDs." className={`${inputCls} resize-none`}/>
+                      <p className="mt-1.5 text-right text-[10px] text-muted-foreground">{msg.length}/2,000</p>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Attachments <span className="font-normal normal-case">(optional)</span></label>
-                      <div className={`border-2 border-dashed border-border rounded-xl p-5 text-center ${isDark?"hover:bg-white/[0.02]":"hover:bg-black/[0.01]"} transition-colors cursor-pointer`}>
-                        <Upload size={18} className="text-muted-foreground mx-auto mb-2"/>
-                        <p className="text-[12px] text-muted-foreground">Drop files here or <span className="text-indigo-500 font-semibold">browse</span></p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">PNG, JPG, PDF up to 10MB</p>
-                      </div>
+                      <label className={fieldLabelCls}>Attachments <span className="font-normal normal-case">(optional)</span></label>
+                      <button type="button" className={`flex w-full items-center justify-center gap-3 rounded-xl border border-dashed border-input px-4 py-5 text-left transition-colors ${isDark ? "hover:bg-white/[0.02]" : "hover:bg-black/[0.015]"}`}>
+                        <Upload size={16} className="text-muted-foreground"/>
+                        <span><span className="block text-[11px] font-medium text-foreground">Choose files to attach</span><span className="mt-0.5 block text-[10px] text-muted-foreground">PNG, JPG, PDF or TXT · 10 MB maximum per file</span></span>
+                      </button>
                     </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 border-t border-border bg-muted/15 px-5 py-4">
+                    <p className="text-[10px] text-muted-foreground">Do not include passwords, OTPs, API secrets, or full card numbers.</p>
                     <button
-                      onClick={() => { if (subject && msg) setSubmitted(true); }}
-                      disabled={!subject || !msg}
-                      className="w-full py-3 rounded-xl text-[13px] font-bold text-white disabled:opacity-50 hover:opacity-90 transition-all"
-                      style={{background:"linear-gradient(135deg,#6366F1,#8B5CF6)"}}
+                      type="button"
+                      onClick={() => { if (issueType && subject.trim() && msg.trim()) setSubmitted(true); }}
+                      disabled={!issueType || !subject.trim() || !msg.trim()}
+                      className="h-9 flex-shrink-0 rounded-xl bg-indigo-500 px-4 text-[12px] font-medium text-white transition-colors hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      Submit Support Request
+                      Submit request
                     </button>
                   </div>
-                </>
-              )}
-            </div>
-          ) : (
-            /* ── Article categories ── */
-            <div className="max-w-3xl mx-auto px-8 py-8 space-y-8">
-              {/* Category header */}
-              <div className="flex items-center gap-4">
-                {(() => { const cat = HELP_CATEGORIES.find(c => c.id === activeCategory)!; const Icon = cat.Icon; return (
-                  <>
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 flex items-center justify-center flex-shrink-0">
-                      <Icon size={22} className="text-indigo-500"/>
-                    </div>
-                    <div>
-                      <h2 className="text-[20px] font-bold text-foreground" style={{fontFamily:"'Outfit',sans-serif"}}>{cat.label}</h2>
-                      <p className="text-[12px] text-muted-foreground mt-0.5">{content.articles.length} articles · {content.faq.length} FAQs</p>
-                    </div>
-                  </>
-                ); })()}
-              </div>
-
-              {/* Articles */}
-              {content.articles.length > 0 && (
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground mb-3">Articles</p>
-                  <div className="space-y-3">
-                    {content.articles.map((a, i) => (
-                      <div key={i} className="bg-card border border-border rounded-2xl p-5 hover:border-indigo-500/25 transition-colors">
-                        <div className="flex items-start gap-3">
-                          <div className="w-7 h-7 rounded-lg bg-indigo-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                            <FileText size={13} className="text-indigo-500"/>
-                          </div>
-                          <div>
-                            <p className="text-[14px] font-semibold text-foreground mb-1.5">{a.title}</p>
-                            <p className="text-[13px] text-muted-foreground leading-relaxed">{a.body}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               )}
-
-              {/* FAQ */}
-              {content.faq.length > 0 && (
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground mb-3">Frequently Asked Questions</p>
-                  <div className="space-y-2">
-                    {content.faq.map((item, i) => (
-                      <div key={i} className="bg-card border border-border rounded-2xl overflow-hidden">
-                        <button
-                          onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                          className={`w-full flex items-center justify-between px-5 py-4 text-left gap-3 transition-colors ${isDark?"hover:bg-white/[0.03]":"hover:bg-black/[0.02]"}`}
-                        >
-                          <p className="text-[13px] font-semibold text-foreground">{item.q}</p>
-                          <ChevronDown size={15} className={`text-muted-foreground flex-shrink-0 transition-transform duration-200 ${openFaq === i ? "rotate-180" : ""}`}/>
-                        </button>
-                        {openFaq === i && (
-                          <div className="px-5 pb-4 pt-1 border-t border-border bg-muted/20">
-                            <p className="text-[13px] text-muted-foreground leading-relaxed">{item.a}</p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Still need help */}
-              <div className="bg-card border border-border rounded-2xl p-6 flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-[14px] font-semibold text-foreground mb-1">Still need help?</p>
-                  <p className="text-[12px] text-muted-foreground">Our support team typically responds within 2 hours on business days.</p>
-                </div>
-                <button
-                  onClick={() => { setActiveCategory("contact"); setOpenFaq(null); }}
-                  className="px-5 py-2.5 rounded-xl text-[13px] font-bold text-white flex-shrink-0 hover:opacity-90 transition-all"
-                  style={{background:"linear-gradient(135deg,#6366F1,#8B5CF6)"}}
-                >
-                  Contact Support
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+            </section>
+          </div>
+        </main>
+      )}
     </div>
   );
 }
@@ -3931,35 +3938,116 @@ function HelpSupportPage({ onClose }: { onClose: () => void }) {
 function Sidebar({ active, setActive, onLogout, toggleDark }: { active: PageId; setActive: (p: PageId) => void; onLogout?: () => void; toggleDark?: () => void }) {
   const { isDark } = useTheme();
   const [acctOpen, setAcctOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("treflopay_sidebar_collapsed") === "1");
+  const paymentPageIds: PageId[] = ["payments", "payment-links", "refunds", "settlements", "qr-payments"];
+  const [paymentsOpen, setPaymentsOpen] = useState(() => paymentPageIds.includes(active));
+
+  useEffect(() => {
+    if (paymentPageIds.includes(active)) setPaymentsOpen(true);
+  }, [active]);
+
+  function toggleCollapsed() {
+    setCollapsed(current => {
+      const next = !current;
+      localStorage.setItem("treflopay_sidebar_collapsed", next ? "1" : "0");
+      return next;
+    });
+    setAcctOpen(false);
+  }
+
+  function togglePaymentsMenu() {
+    if (collapsed) {
+      setCollapsed(false);
+      localStorage.setItem("treflopay_sidebar_collapsed", "0");
+      setPaymentsOpen(true);
+      return;
+    }
+    setPaymentsOpen(current => !current);
+  }
+
   return (
-    <aside className="w-[280px] flex-shrink-0 flex flex-col h-full border-r border-border overflow-hidden" style={{backgroundColor:"var(--sidebar)"}}>
-      <div className="flex items-center gap-3 px-6 py-5 border-b border-border flex-shrink-0">
-        <div className="w-8 h-8 rounded-xl bg-indigo-500 flex items-center justify-center flex-shrink-0">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M2 8L5.5 4L9.5 8L14 4.5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-            <path d="M2 12L5.5 8.5L9.5 12L14 9" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" strokeOpacity="0.5"/>
-          </svg>
-        </div>
-        <div><span className="font-bold text-[16px] text-foreground tracking-tight" style={{fontFamily:"'Outfit',sans-serif"}}>DexoPay</span></div>
+    <aside className={`relative hidden h-full flex-shrink-0 flex-col border-r border-border transition-[width] duration-300 ease-out md:flex ${collapsed ? "w-[76px]" : "w-[280px]"}`} style={{backgroundColor:"var(--sidebar)"}}>
+      <div className={`flex h-[72px] flex-shrink-0 items-center justify-between border-b border-border transition-all ${collapsed ? "gap-1 px-2" : "px-5"}`}>
+        {collapsed ? (
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-[12px] font-bold text-white shadow-sm">T</div>
+        ) : (
+          <img src={isDark ? trefloPayDarkLogo : trefloPayLightLogo} width={72} height={38} alt="Treflo Pay"/>
+        )}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/55"
+        >
+          <PanelRightOpen size={17} strokeWidth={1.7} className={`transition-transform duration-300 ${collapsed ? "rotate-180" : ""}`}/>
+        </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-3" style={{scrollbarWidth:"none"}}>
+      <nav className={`flex-1 overflow-y-auto py-3 transition-[padding] ${collapsed ? "px-2" : "px-3"}`} style={{scrollbarWidth:"none"}}>
         {NAV_GROUPS.map((group, gi) => (
           <div key={gi} className={gi > 0 ? "mt-4" : ""}>
-            {group.label && <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground px-3 mb-1.5">{group.label}</p>}
-            {group.items.map(({ id, label, Icon, badge }) => {
+            {!group.label && gi > 0 && <div className="mx-3 mb-3 h-px bg-border"/>}
+            {group.label && (collapsed
+              ? <div className="mx-3 mb-2 h-px bg-border"/>
+              : <p className="mb-1.5 px-3 text-[10px] font-normal uppercase tracking-[0.12em] text-muted-foreground">{group.label}</p>
+            )}
+            {group.items.map(item => {
+              if ("children" in item) {
+                const parentActive = item.children.some(child => child.id === active);
+                return (
+                  <div key={item.id} className="mb-0.5">
+                    <button
+                      type="button"
+                      onClick={togglePaymentsMenu}
+                      title={collapsed ? item.label : undefined}
+                      aria-label={collapsed ? item.label : undefined}
+                      aria-expanded={paymentsOpen}
+                      className={`relative flex w-full items-center rounded-xl text-[13px] font-normal transition-all group ${collapsed ? "h-10 justify-center px-0" : "gap-3 px-3 py-[8px]"} ${parentActive ? "bg-indigo-500/10 text-indigo-500" : `text-sidebar-foreground/75 ${isDark ? "hover:bg-white/[0.04]" : "hover:bg-black/[0.04]"} hover:text-sidebar-foreground`}`}
+                    >
+                      <item.Icon size={collapsed ? 18 : 15} className={parentActive ? "text-indigo-500" : "text-sidebar-foreground/65 transition-colors group-hover:text-sidebar-foreground"}/>
+                      {!collapsed && <span className="flex-1 text-left">{item.label}</span>}
+                      {!collapsed && <ChevronDown size={13} className={`text-muted-foreground transition-transform duration-200 ${paymentsOpen ? "rotate-180" : ""}`}/>}
+                    </button>
+                    {!collapsed && paymentsOpen && (
+                      <div className="mt-1 space-y-0.5 pl-8">
+                        {item.children.map(child => {
+                          const childActive = active === child.id;
+                          return (
+                            <button
+                              key={child.id}
+                              type="button"
+                              onClick={() => setActive(child.id)}
+                              className={`group relative flex w-full items-center rounded-xl px-3 py-[7px] text-[12px] font-normal transition-colors ${childActive ? "bg-indigo-500/10 text-indigo-500" : `text-sidebar-foreground/70 ${isDark ? "hover:bg-white/[0.04]" : "hover:bg-black/[0.04]"} hover:text-sidebar-foreground`}`}
+                            >
+                              <span className="flex-1 text-left">{child.label}</span>
+                              {child.badge !== undefined && <span className="flex h-5 w-5 items-center justify-center rounded-full border border-indigo-500/25 bg-indigo-500/15 text-[10px] font-bold text-indigo-500">{child.badge}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              const { id, label, Icon, badge } = item;
               const isActive = active === id;
               return (
                 <button
                   key={id}
                   onClick={() => setActive(id)}
-                  className={`relative w-full flex items-center gap-3 px-3 py-[8px] rounded-xl text-[13px] transition-all mb-0.5 group ${isActive ? "bg-indigo-500/10 text-indigo-500 font-semibold" : `text-muted-foreground ${isDark ? "hover:bg-white/[0.04]" : "hover:bg-black/[0.04]"} hover:text-foreground`}`}
+                  title={collapsed ? label : undefined}
+                  aria-label={collapsed ? label : undefined}
+                  className={`relative mb-0.5 flex w-full items-center rounded-xl text-[13px] font-normal transition-all group ${collapsed ? "h-10 justify-center px-0" : "gap-3 px-3 py-[8px]"} ${isActive ? "bg-indigo-500/10 text-indigo-500" : `text-sidebar-foreground/75 ${isDark ? "hover:bg-white/[0.04]" : "hover:bg-black/[0.04]"} hover:text-sidebar-foreground`}`}
                 >
-                  {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-indigo-500 rounded-r-full"/>}
-                  <Icon size={15} className={isActive ? "text-indigo-500" : "text-muted-foreground group-hover:text-foreground transition-colors"} />
-                  <span className="flex-1 text-left">{label}</span>
-                  {badge !== undefined && <span className="w-5 h-5 rounded-full bg-indigo-500/15 text-indigo-500 text-[10px] font-bold flex items-center justify-center border border-indigo-500/25">{badge}</span>}
-                  {isActive && <ChevronRight size={12} className="text-indigo-400/60"/>}
+                  <Icon size={collapsed ? 18 : 15} className={isActive ? "text-indigo-500" : "text-sidebar-foreground/65 group-hover:text-sidebar-foreground transition-colors"} />
+                  {!collapsed && <span className="flex-1 text-left">{label}</span>}
+                  {badge !== undefined && (collapsed
+                    ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full border border-sidebar bg-indigo-500"/>
+                    : <span className="flex h-5 w-5 items-center justify-center rounded-full border border-indigo-500/25 bg-indigo-500/15 text-[10px] font-bold text-indigo-500">{badge}</span>
+                  )}
+                  {!collapsed && isActive && <ChevronRight size={12} className="text-indigo-400/60"/>}
                 </button>
               );
             })}
@@ -3967,26 +4055,28 @@ function Sidebar({ active, setActive, onLogout, toggleDark }: { active: PageId; 
         ))}
       </nav>
 
-      <div className="border-t border-border p-3 flex-shrink-0 relative">
+      <div className={`relative flex-shrink-0 border-t border-border ${collapsed ? "p-2" : "p-3"}`}>
         <button
           onClick={() => setAcctOpen(o => !o)}
-          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"} ${acctOpen?(isDark?"bg-white/[0.04]":"bg-black/[0.04]"):""}`}
+          title={collapsed ? "Account menu" : undefined}
+          aria-label={collapsed ? "Account menu" : undefined}
+          className={`flex w-full items-center rounded-xl transition-colors ${collapsed ? "justify-center p-2" : "gap-3 px-3 py-2.5"} ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"} ${acctOpen?(isDark?"bg-white/[0.04]":"bg-black/[0.04]"):""}`}
         >
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 via-indigo-500 to-blue-600 flex items-center justify-center text-[12px] font-bold text-white flex-shrink-0">AL</div>
-          <div className="flex-1 min-w-0 text-left">
+          {!collapsed && <div className="flex-1 min-w-0 text-left">
             <p className="text-[13px] font-semibold text-foreground truncate leading-tight">Ardour Labs</p>
             <div className="flex items-center gap-1 mt-0.5">
               <BadgeCheck size={11} className="text-emerald-500 flex-shrink-0"/>
               <p className="text-[10px] text-muted-foreground truncate">Pro Merchant</p>
             </div>
-          </div>
-          <ChevronDown size={13} className={`text-muted-foreground flex-shrink-0 transition-transform ${acctOpen?"rotate-180":""}`}/>
+          </div>}
+          {!collapsed && <ChevronDown size={13} className={`text-muted-foreground flex-shrink-0 transition-transform ${acctOpen?"rotate-180":""}`}/>}
         </button>
 
         {acctOpen && (
           <>
             <div className="fixed inset-0 z-10" onClick={() => setAcctOpen(false)}/>
-            <div className="absolute bottom-full left-3 right-3 mb-2 z-20 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden py-1" style={{boxShadow:"0 -8px 32px rgba(0,0,0,0.2)"}}>
+            <div className={`absolute bottom-full z-20 mb-2 overflow-hidden rounded-2xl border border-border bg-card py-1 shadow-2xl ${collapsed ? "left-full ml-2 w-[250px]" : "left-3 right-3"}`} style={{boxShadow:"0 -8px 32px rgba(0,0,0,0.2)"}}>
               {/* Theme toggle row */}
               <div className={`flex items-center justify-between px-4 py-2.5 mx-1 rounded-xl ${isDark?"hover:bg-white/[0.05]":"hover:bg-black/[0.04]"} transition-colors`}>
                 <div className="flex items-center gap-3">
@@ -4029,18 +4119,87 @@ function Sidebar({ active, setActive, onLogout, toggleDark }: { active: PageId; 
 // TOP NAV
 // ─────────────────────────────────────────────────────────────────────────────
 
-function TopNav({ isDark, activePage, setActivePage }: { isDark: boolean; activePage: PageId; setActivePage: (p: PageId) => void }) {
+type GlobalSearchItem = {
+  label: string;
+  description: string;
+  keywords: string;
+  group: "Product" | "Finance" | "Developer" | "Settings";
+  page: PageId;
+  Icon: typeof Search;
+  settingsView?: SettingsView;
+};
+
+const GLOBAL_SEARCH_ITEMS: GlobalSearchItem[] = [
+  { label:"Dashboard", description:"Overview of balances, activity, and performance", keywords:"home overview metrics kpi", group:"Product", page:"dashboard", Icon:LayoutDashboard },
+  { label:"Wallet", description:"Balances, virtual accounts, and wallet activity", keywords:"balance add money transfer", group:"Finance", page:"wallet", Icon:Wallet },
+  { label:"On / Off Ramp", description:"Buy digital assets with INR or sell to a bank account", keywords:"crypto buy sell fiat onramp offramp usdt usdc", group:"Finance", page:"on-off-ramp", Icon:ArrowLeftRight },
+  { label:"Payin", description:"Incoming bank transfers and virtual accounts", keywords:"collection deposit transfer", group:"Finance", page:"payin", Icon:ArrowDownToLine },
+  { label:"Payments", description:"Payment attempts, methods, and status", keywords:"transaction card upi checkout", group:"Product", page:"payments", Icon:CreditCard },
+  { label:"Transactions", description:"Search and reconcile all transaction activity", keywords:"payment refund settlement ledger", group:"Finance", page:"transactions", Icon:ArrowLeftRight },
+  { label:"Customers", description:"Customer profiles and payment history", keywords:"people buyer contact", group:"Product", page:"customers", Icon:Users },
+  { label:"Payment links", description:"Create and manage hosted payment links", keywords:"checkout share url commerce", group:"Product", page:"payment-links", Icon:Link },
+  { label:"QR payments", description:"Create and track payment QR codes", keywords:"upi qr commerce scan", group:"Product", page:"qr-payments", Icon:QrCode },
+  { label:"Bulk payouts", description:"Create, review, and track payout batches", keywords:"batch vendor beneficiary transfer", group:"Finance", page:"bulk-payout", Icon:Banknote },
+  { label:"Refunds", description:"Review and manage customer refunds", keywords:"return reverse payment", group:"Finance", page:"refunds", Icon:RotateCcw },
+  { label:"Settlements", description:"Track settlement cycles and reconciliation", keywords:"bank payout cycle", group:"Finance", page:"settlements", Icon:Layers },
+  { label:"Payouts", description:"Outgoing payments and beneficiary transfers", keywords:"send money vendor bank", group:"Finance", page:"payouts", Icon:ArrowDownCircle },
+  { label:"Reports", description:"View, filter, schedule, and export reports", keywords:"report csv pdf finance export", group:"Finance", page:"reports", Icon:FileText },
+  { label:"Analytics", description:"Payment and business performance analytics", keywords:"charts trends metrics insights", group:"Finance", page:"analytics", Icon:BarChart2 },
+  { label:"API keys", description:"Create and rotate API credentials", keywords:"developer secret publishable authentication", group:"Developer", page:"api-keys", Icon:Key },
+  { label:"Webhooks and IP whitelist", description:"Configure event delivery and network access", keywords:"developer endpoint security network", group:"Developer", page:"webhooks-ip", Icon:Webhook },
+  { label:"Developer hub", description:"Integration guides, SDKs, and quick start", keywords:"docs api code sdk", group:"Developer", page:"developers", Icon:Code2 },
+  { label:"Help & support", description:"Browse product guides, FAQs, and contact support", keywords:"help support ticket contact issue faq", group:"Product", page:"help", Icon:HelpCircle },
+  { label:"Team members", description:"View the organisation member directory", keywords:"user role invite access", group:"Settings", page:"team", Icon:UserPlus },
+  { label:"Settings overview", description:"Browse every account and product setting", keywords:"configure preferences account", group:"Settings", page:"settings", Icon:Settings, settingsView:"overview" },
+  { label:"Personal details", description:"Identity, sign-in methods, language, and sessions", keywords:"name email phone password passkey", group:"Settings", page:"settings", Icon:CircleUserRound, settingsView:"personal" },
+  { label:"Communication preferences", description:"Email, SMS, push, and product notifications", keywords:"notification alert digest", group:"Settings", page:"settings", Icon:Bell, settingsView:"communications" },
+  { label:"Developer settings", description:"API environment, keys, and webhook defaults", keywords:"api webhook key event", group:"Settings", page:"settings", Icon:Code2, settingsView:"developers" },
+  { label:"Business settings", description:"Account identity, bank accounts, currencies, and branding", keywords:"business settlement bank currency brand", group:"Settings", page:"settings", Icon:Building2, settingsView:"business" },
+  { label:"Team and security", description:"Members, roles, access requests, and security history", keywords:"member role invite permission", group:"Settings", page:"settings", Icon:Users, settingsView:"team" },
+  { label:"Plans and billing", description:"Subscription, usage, invoices, and payment methods", keywords:"plan bill subscription invoice fee", group:"Settings", page:"settings", Icon:CreditCard, settingsView:"billing" },
+  { label:"Organisation profile", description:"Customer-facing organisation and support details", keywords:"public profile website support", group:"Settings", page:"settings", Icon:Globe, settingsView:"profile" },
+  { label:"Compliance and documents", description:"KYC records, regulatory documents, and audit exports", keywords:"kyc pan aadhaar gst tax fiu pci soc", group:"Settings", page:"settings", Icon:FileText, settingsView:"compliance" },
+  { label:"Account features and previews", description:"Capabilities, beta features, and early access", keywords:"feature beta preview capability", group:"Settings", page:"settings", Icon:Zap, settingsView:"features" },
+  { label:"Payment settings", description:"Payment methods, routing, and checkout defaults", keywords:"upi card routing capture authentication", group:"Settings", page:"settings", Icon:WalletCards, settingsView:"payments" },
+  { label:"Tax settings", description:"GST registrations, calculation, and invoice rules", keywords:"gst gstin tax invoice", group:"Settings", page:"settings", Icon:IndianRupee, settingsView:"tax" },
+  { label:"Financial connections", description:"Connected institutions and data permissions", keywords:"bank connection institution consent", group:"Settings", page:"settings", Icon:Network, settingsView:"connections" },
+  { label:"Risk controls", description:"Fraud rules, limits, blocklists, and reviews", keywords:"fraud risk velocity dispute", group:"Settings", page:"settings", Icon:Shield, settingsView:"risk" },
+];
+
+function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDark: boolean; activePage: PageId; setActivePage: (p: PageId) => void; openSettingsView: (view: SettingsView) => void }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const searchResults = GLOBAL_SEARCH_ITEMS.filter(item => !normalizedSearch || `${item.label} ${item.description} ${item.keywords} ${item.group}`.toLowerCase().includes(normalizedSearch)).slice(0, normalizedSearch ? 10 : 7);
+
+  function openSearchResult(item: GlobalSearchItem) {
+    if (item.settingsView) openSettingsView(item.settingsView);
+    else setActivePage(item.page);
+    setSearchQuery("");
+    setSearchOpen(false);
+    searchInputRef.current?.blur();
+  }
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey) {
         if (e.key === "p") { e.preventDefault(); setActivePage("bulk-payout"); setCreateOpen(false); }
         if (e.key === "m") { e.preventDefault(); setActivePage("payin");       setCreateOpen(false); }
-        if (e.key === "k") { e.preventDefault(); setActivePage("api-keys");    setCreateOpen(false); }
+        if (e.key.toLowerCase() === "k" && e.shiftKey) {
+          e.preventDefault();
+          setActivePage("api-keys");
+          setCreateOpen(false);
+        } else if (e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          setSearchOpen(true);
+          window.setTimeout(() => searchInputRef.current?.focus(), 0);
+        }
       }
+      if (e.key === "Escape") { setSearchOpen(false); setSearchQuery(""); }
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
@@ -4049,26 +4208,61 @@ function TopNav({ isDark, activePage, setActivePage }: { isDark: boolean; active
   const CREATE_ITEMS = [
     { label: "Create Payout", shortcut: "C P", kbd: ["Ctrl","P"], page: "bulk-payout" as PageId, Icon: ArrowDownCircle },
     { label: "Add Money",     shortcut: "C M", kbd: ["Ctrl","M"], page: "payin"       as PageId, Icon: Plus           },
-    { label: "API Keys",      shortcut: "C K", kbd: ["Ctrl","K"], page: "api-keys"    as PageId, Icon: Code2          },
+    { label: "API Keys",      shortcut: "C ⇧ K", kbd: ["Ctrl","Shift","K"], page: "api-keys" as PageId, Icon: Code2 },
   ];
 
   return (
-    <header className="flex items-center gap-4 px-8 border-b border-border flex-shrink-0 bg-background" style={{height:72}}>
-      <div className="w-52 flex-shrink-0"/>
-      <div className="relative w-64">
-        <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"/>
-        <input placeholder="Search…" className={`w-full pl-10 pr-14 py-2 border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 transition-all ${isDark?"bg-white/[0.04] focus:bg-white/[0.06]":"bg-black/[0.03] focus:bg-black/[0.05]"}`}/>
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground border border-border rounded px-1.5 py-0.5 font-mono">⌘K</span>
+    <header className="flex items-center gap-2 border-b border-border bg-background px-4 sm:gap-4 sm:px-8" style={{height:72}}>
+      <button type="button" onClick={() => setMobileNavOpen(open => !open)} aria-label="Open navigation" className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground md:hidden">
+        <PanelRightOpen size={16}/>
+      </button>
+      <div className="relative z-30 hidden w-full max-w-[360px] sm:block">
+        <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"/>
+        <input
+          ref={searchInputRef}
+          value={searchQuery}
+          onChange={event => { setSearchQuery(event.target.value); setSearchOpen(true); }}
+          onFocus={() => setSearchOpen(true)}
+          onKeyDown={event => {
+            if (event.key === "Enter" && searchResults[0]) { event.preventDefault(); openSearchResult(searchResults[0]); }
+            if (event.key === "Escape") { setSearchOpen(false); setSearchQuery(""); event.currentTarget.blur(); }
+          }}
+          placeholder="Search pages and settings…"
+          aria-label="Global search"
+          aria-expanded={searchOpen}
+          className={`w-full rounded-xl border bg-white py-2 pl-10 pr-14 text-[13px] text-gray-900 outline-none transition-colors placeholder:text-gray-500 ${searchOpen ? "border-gray-900" : "border-gray-300"} focus:border-gray-900`}
+        />
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 font-mono text-[10px] text-gray-500">⌘K</span>
+        {searchOpen && (
+          <>
+            <button type="button" aria-label="Close global search" className="fixed inset-0 z-[-1] cursor-default" onClick={() => setSearchOpen(false)}/>
+            <div className="absolute left-0 right-0 top-full mt-2 max-h-[440px] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl" style={{ boxShadow:"0 18px 55px rgba(0,0,0,0.2)" }}>
+              <div className="flex items-center justify-between px-2 pb-2 pt-1">
+                <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{normalizedSearch ? `${searchResults.length} results` : "Quick navigation"}</p>
+                <p className="text-[9px] text-muted-foreground">Enter to open first result</p>
+              </div>
+              {searchResults.length ? searchResults.map(item => (
+                <button key={`${item.group}-${item.label}`} type="button" onClick={() => openSearchResult(item)} className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-500"><item.Icon size={14}/></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold text-foreground">{item.label}</span><span className="block truncate text-[10px] text-muted-foreground">{item.description}</span></span>
+                  <span className="text-[9px] font-semibold text-muted-foreground">{item.group}</span>
+                  <ChevronRight size={13} className="text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"/>
+                </button>
+              )) : (
+                <div className="px-4 py-10 text-center"><Search size={18} className="mx-auto text-muted-foreground"/><p className="mt-2 text-[12px] font-semibold text-foreground">No results found</p><p className="mt-1 text-[10px] text-muted-foreground">Try a page, feature, task, or setting name.</p></div>
+              )}
+            </div>
+          </>
+        )}
       </div>
       <div className="flex-1"/>
       <div className="flex items-center gap-2 flex-shrink-0">
-        <button onClick={() => { setNotifOpen(o => !o); setHelpOpen(false); }} className={`relative w-9 h-9 rounded-xl border border-border flex items-center justify-center transition-colors ${notifOpen ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-500" : `text-muted-foreground hover:text-foreground ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"}`}`}>
+        <button onClick={() => setNotifOpen(o => !o)} className={`relative w-9 h-9 rounded-xl border border-border flex items-center justify-center transition-colors ${notifOpen ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-500" : `text-muted-foreground hover:text-foreground ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"}`}`}>
           <Bell size={15}/>
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full border-2 border-background"/>
         </button>
-        <button onClick={() => { setHelpOpen(o => !o); setNotifOpen(false); }} className={`w-9 h-9 rounded-xl border border-border flex items-center justify-center transition-colors ${helpOpen ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-500" : `text-muted-foreground hover:text-foreground ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"}`}`}><HelpCircle size={15}/></button>
+        <button onClick={() => { setActivePage("help"); setNotifOpen(false); }} className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${activePage === "help" ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-500" : `border-border text-muted-foreground hover:text-foreground ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"}`}`}><HelpCircle size={15}/></button>
         {notifOpen && <NotificationPanel onClose={() => setNotifOpen(false)}/>}
-        {helpOpen  && <HelpSupportPage   onClose={() => setHelpOpen(false)} />}
 
         {/* + button with dropdown */}
         <div className="relative">
@@ -4113,6 +4307,39 @@ function TopNav({ isDark, activePage, setActivePage }: { isDark: boolean; active
           )}
         </div>
       </div>
+      {mobileNavOpen && (
+        <>
+          <button type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} className="fixed inset-0 top-[72px] z-40 bg-black/25 md:hidden"/>
+          <div className="fixed bottom-0 left-0 top-[72px] z-50 w-[280px] overflow-y-auto border-r border-border bg-sidebar px-3 py-4 shadow-2xl md:hidden">
+            {NAV_GROUPS.map((group, groupIndex) => (
+              <div key={group.label ?? groupIndex} className={groupIndex ? "mt-5" : ""}>
+                {group.label && <p className="mb-2 px-3 text-[10px] font-normal uppercase tracking-[0.12em] text-muted-foreground">{group.label}</p>}
+                <div className="space-y-0.5">
+                  {group.items.map(item => {
+                    if ("children" in item) {
+                      return (
+                        <div key={item.id}>
+                          <div className="flex items-center gap-3 px-3 py-2 text-[12px] font-medium text-foreground"><item.Icon size={15} className="text-muted-foreground"/>{item.label}</div>
+                          <div className="space-y-0.5 pl-8">
+                            {item.children.map(child => (
+                              <button key={child.id} type="button" onClick={() => { setActivePage(child.id); setMobileNavOpen(false); }} className={`flex w-full items-center rounded-xl px-3 py-2 text-left text-[12px] ${activePage === child.id ? "bg-indigo-500/10 text-indigo-500" : "text-sidebar-foreground/75"}`}>{child.label}</button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <button key={item.id} type="button" onClick={() => { setActivePage(item.id); setMobileNavOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[12px] ${activePage === item.id ? "bg-indigo-500/10 text-indigo-500" : "text-sidebar-foreground/75"}`}>
+                        <item.Icon size={15} className={activePage === item.id ? "text-indigo-500" : "text-muted-foreground"}/>{item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </header>
   );
 }
@@ -4154,9 +4381,42 @@ const PLANS = [
   },
 ];
 
+const AUTH_TESTIMONIALS = [
+  {
+    kind: "testimonial",
+    quote: "Treflo Pay cut our payment operations time by 60%. The dashboard gives us everything we need in one place.",
+    initials: "RK",
+    name: "Rahul Kapoor",
+    role: "CFO, Zestful Technologies",
+  },
+  {
+    kind: "testimonial",
+    quote: "From fiat collections to global payouts, we finally have one reliable platform for every payment workflow.",
+    initials: "AN",
+    name: "Aisha Nair",
+    role: "COO, Nova Commerce",
+  },
+  {
+    kind: "post",
+    quote: "Moved our payment stack to @TrefloPay. Faster settlements, cleaner reconciliation, and the team loves the dashboard.",
+    initials: "VS",
+    name: "Vikram Shah",
+    role: "@vikramshah · 2h",
+  },
+];
+
 function AuthBrand() {
+  const [activeTestimonial, setActiveTestimonial] = useState(0);
+
+  useEffect(() => {
+    const rotation = window.setInterval(() => {
+      setActiveTestimonial(current => (current + 1) % AUTH_TESTIMONIALS.length);
+    }, 4200);
+    return () => window.clearInterval(rotation);
+  }, []);
+
   return (
-    <div className="hidden lg:flex flex-col justify-between h-full p-10 relative overflow-hidden" style={{ background: "linear-gradient(145deg, #1e1b4b 0%, #312e81 40%, #4c1d95 100%)" }}>
+    <div className="hidden lg:flex w-[480px] flex-shrink-0 flex-col justify-between h-full p-7 relative overflow-hidden" style={{ background: "linear-gradient(145deg, #1e1b4b 0%, #312e81 40%, #4c1d95 100%)" }}>
       {/* Background orbs */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <div style={{ position:"absolute", width:400, height:400, borderRadius:"50%", top:-100, right:-100, background:"radial-gradient(circle, rgba(139,92,246,0.3) 0%, transparent 70%)" }}/>
@@ -4164,55 +4424,169 @@ function AuthBrand() {
         <div style={{ position:"absolute", width:200, height:200, borderRadius:"50%", top:"45%", left:"30%", background:"radial-gradient(circle, rgba(168,85,247,0.15) 0%, transparent 70%)" }}/>
       </div>
 
-      {/* Logo */}
+      {/* AuthLogo */}
       <div className="relative flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-black text-[15px]" style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>D</div>
-        <span className="text-white text-[18px] font-bold" style={{ fontFamily:"'Outfit',sans-serif" }}>DexoPay</span>
+       <img src={trefloPayDarkLogo} width={110} height={58} alt="Treflo Pay"/>
       </div>
 
-      {/* Center content */}
-      <div className="relative space-y-8">
-        <div>
-          <h2 className="text-white text-[32px] font-bold leading-tight mb-3" style={{ fontFamily:"'Outfit',sans-serif" }}>
-            Payments infrastructure<br/>for modern businesses
-          </h2>
-          <p className="text-indigo-200 text-[14px] leading-relaxed max-w-sm">
-            Accept payments, manage payouts, and grow your business — all in one platform trusted by 2,000+ companies across India.
-          </p>
-        </div>
+        {/* Center content */}
+        <div className="relative space-y-8">
+          <div>
+            <h2 className="text-white text-[32px] font-bold leading-tight mb-3" style={{ fontFamily:"'Geist',sans-serif" }}>
+              Simplifying Modern Business Payments
+            </h2>
+            <p className="text-indigo-200 text-[14px] leading-relaxed max-w-sm">
+              Accept fiat and crypto payments, automate payouts, and manage your global payment operations from one secure, scalable platform.
+            </p>
+          </div>
 
         {/* Stat pills */}
         <div className="flex flex-wrap gap-3">
           {[["₹500 Cr+","Monthly GMV"],["2,000+","Companies"],["99.9%","Uptime"],["98.8%","Success rate"]].map(([v,l]) => (
             <div key={l} className="bg-white/10 border border-white/20 rounded-2xl px-4 py-2.5 backdrop-blur-sm">
-              <p className="text-white font-bold text-[15px]" style={{ fontFamily:"'Outfit',sans-serif" }}>{v}</p>
+              <p className="text-white font-bold text-[15px]" style={{ fontFamily:"'Geist',sans-serif" }}>{v}</p>
               <p className="text-indigo-200 text-[11px]">{l}</p>
             </div>
           ))}
         </div>
 
-        {/* Testimonial */}
-        <div className="bg-white/10 border border-white/20 rounded-2xl p-5 backdrop-blur-sm max-w-sm">
-          <p className="text-white text-[13px] leading-relaxed italic mb-3">"DexoPay cut our payment ops time by 60%. The dashboard gives us everything we need in one place."</p>
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-indigo-400 flex items-center justify-center text-white text-[11px] font-bold">RK</div>
-            <div>
-              <p className="text-white text-[12px] font-semibold">Rahul Kapoor</p>
-              <p className="text-indigo-300 text-[11px]">CFO, Zestful Technologies</p>
-            </div>
+        {/* Auto-rotating testimonial stack */}
+        <div className="max-w-sm pt-5">
+          <div className="relative h-[190px]">
+            {AUTH_TESTIMONIALS.map((testimonial, index) => {
+              const position = (index - activeTestimonial + AUTH_TESTIMONIALS.length) % AUTH_TESTIMONIALS.length;
+              const transforms = ["translateY(0) scale(1)", "translateY(18px) scale(0.98)", "translateY(36px) scale(0.96)"];
+              return (
+                <article
+                  key={testimonial.name}
+                  className="absolute inset-x-0 top-0 min-h-[146px] overflow-hidden rounded-[20px] border border-white/70 bg-white/95 p-5 shadow-[0_20px_45px_rgba(15,23,42,0.3)] backdrop-blur-xl transition-all duration-700 ease-out"
+                  style={{
+                    transform: transforms[position],
+                    opacity: position === 0 ? 1 : position === 1 ? 0.88 : 0.7,
+                    zIndex: AUTH_TESTIMONIALS.length - position,
+                  }}
+                >
+                  <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-indigo-300 to-transparent"/>
+                  {testimonial.kind === "post" && (
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-[15px] font-black text-slate-900">𝕏</span>
+                      <span className="status-tag border-slate-200 bg-slate-100 uppercase text-slate-500">Customer post</span>
+                    </div>
+                  )}
+                  <p className={`${testimonial.kind === "post" ? "mb-4" : "mb-5"} text-[13px] font-medium leading-relaxed text-slate-700`}>
+                    {testimonial.kind === "testimonial" ? `“${testimonial.quote}”` : testimonial.quote}
+                  </p>
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-[11px] font-bold text-white shadow-sm ring-2 ring-indigo-100">{testimonial.initials}</div>
+                    <div>
+                      <p className="text-[12px] font-semibold text-slate-900">{testimonial.name}</p>
+                      <p className="text-[11px] text-slate-500">{testimonial.role}</p>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </div>
 
       {/* Footer */}
-      <div className="relative">
-        <p className="text-indigo-300 text-[11px]">© 2026 DexoPay · SOC 2 Type II · PCI DSS Level 1 · RBI Compliant</p>
+      <div className="relative space-y-1">
+        <p className="text-indigo-300 text-[11px]">© 2026 Treflo Pay by <strong>Ardour Labs</strong></p>
+        <p className="text-indigo-300 text-[11px]">CIN: U72900KA2017PTC103112 · FIU-IND registered VDA Service Provider</p>
       </div>
     </div>
   );
 }
 
 type AuthScreen = "login" | "signup" | "forgot";
+
+type LegalDocument = {
+  id: "privacy" | "terms";
+  title: string;
+  url: string;
+};
+
+const LEGAL_DOCUMENTS: LegalDocument[] = [
+  { id: "privacy", title: "Privacy Policy", url: "https://www.ardourlabs.com/privacy" },
+  { id: "terms", title: "Terms and conditions", url: "https://www.ardourlabs.com/terms" },
+];
+
+function LegalDocumentModal({ document, onClose, onConfirm }: { document: LegalDocument; onClose: () => void; onConfirm: () => void }) {
+  const [agreed, setAgreed] = useState(false);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="legal-document-title">
+      <div className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-white/20 bg-white shadow-[0_32px_100px_rgba(15,23,42,0.45)]">
+        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+          <div>
+            <h2 id="legal-document-title" className="text-[20px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>{document.title}</h2>
+            <p className="mt-0.5 text-[11px] text-gray-500">{document.url}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <a href={document.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-[11px] font-semibold text-gray-600 transition-colors hover:bg-gray-50">
+              Open in new tab <ExternalLink size={13}/>
+            </a>
+            <button type="button" onClick={onClose} aria-label={`Close ${document.title}`} className="flex h-9 w-9 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700">
+              <X size={18}/>
+            </button>
+          </div>
+        </div>
+
+        <iframe src={document.url} title={document.title} className="min-h-0 flex-1 border-0 bg-gray-50" />
+
+        <div className="border-t border-gray-200 bg-white px-6 py-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <label className="flex cursor-pointer items-start gap-3 text-[12px] leading-relaxed text-gray-600">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={event => setAgreed(event.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-indigo-600"
+              />
+              <span>I have read and agree to the {document.title}.</span>
+            </label>
+            <button
+              type="button"
+              disabled={!agreed}
+              onClick={onConfirm}
+              className="min-w-[170px] rounded-xl bg-indigo-600 px-5 py-2.5 text-[12px] font-bold text-white transition-all hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              I agree and confirm
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LegalLinks({ className = "" }: { className?: string }) {
+  const [openDocument, setOpenDocument] = useState<LegalDocument | null>(null);
+  const [accepted, setAccepted] = useState<Set<LegalDocument["id"]>>(() => new Set());
+
+  function confirmDocument() {
+    if (!openDocument) return;
+    setAccepted(current => new Set(current).add(openDocument.id));
+    setOpenDocument(null);
+  }
+
+  return (
+    <>
+      <p className={`text-center text-[12px] font-normal leading-relaxed text-gray-500 ${className}`}>
+        <button type="button" onClick={() => setOpenDocument(LEGAL_DOCUMENTS[0])} className="cursor-pointer font-normal text-gray-500 transition-colors hover:text-indigo-600">
+          Privacy Policy{accepted.has("privacy") && <Check size={11} className="ml-1 inline text-emerald-500"/>}
+        </button>
+        <span className="mx-2 text-gray-300">·</span>
+        <button type="button" onClick={() => setOpenDocument(LEGAL_DOCUMENTS[1])} className="cursor-pointer font-normal text-gray-500 transition-colors hover:text-indigo-600">
+          Terms and conditions{accepted.has("terms") && <Check size={11} className="ml-1 inline text-emerald-500"/>}
+        </button>
+      </p>
+
+      {openDocument && <LegalDocumentModal document={openDocument} onClose={() => setOpenDocument(null)} onConfirm={confirmDocument}/>}
+    </>
+  );
+}
 
 function LoginPage({ onLogin, onSignup, onForgot }: { onLogin: () => void; onSignup: () => void; onForgot: () => void }) {
   const [email, setEmail] = useState("");
@@ -4228,21 +4602,22 @@ function LoginPage({ onLogin, onSignup, onForgot }: { onLogin: () => void; onSig
     setTimeout(() => { setLoading(false); onLogin(); }, 1200);
   }
 
-  const inputCls = "w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all";
+  const inputCls = "peer h-[54px] w-full rounded-xl border border-[#8f949b] bg-white px-4 pb-1 pt-[18px] text-[14px] text-gray-900 placeholder:text-transparent outline-none transition-colors duration-200 focus:border-gray-900";
+  const floatingLabelCls = "pointer-events-none absolute left-4 top-[7px] text-[11px] font-normal text-gray-500 transition-all duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[14px] peer-focus:top-[7px] peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-gray-700";
 
   return (
     <div className="flex h-screen overflow-hidden bg-white">
       <AuthBrand />
-      <div className="flex-1 flex flex-col items-center justify-center px-8 py-10 overflow-y-auto">
-        <div className="w-full max-w-[360px]">
+      <div className="relative flex-1 flex flex-col items-center justify-center px-8 py-10 overflow-y-auto">
+        <div className="w-full max-w-[420px]">
           {/* Mobile logo */}
           <div className="flex lg:hidden items-center gap-2 mb-8">
             <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white font-black text-[13px]" style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>D</div>
-            <span className="text-gray-900 text-[16px] font-bold" style={{ fontFamily:"'Outfit',sans-serif" }}>DexoPay</span>
+            <span className="text-gray-900 text-[16px] font-bold" style={{ fontFamily:"'Geist',sans-serif" }}>Treflo Pay</span>
           </div>
 
-          <h1 className="text-[26px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>Welcome back</h1>
-          <p className="text-[13px] text-gray-500 mb-7">Sign in to your organisation's account</p>
+          <h1 className="text-center text-[32px] font-bold leading-[48px] text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Welcome back 👋</h1>
+          <p className="mb-8 mt-1 text-center text-[14px] leading-[21px] text-gray-500">Sign in to your organisation's account.</p>
 
           {error && (
             <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 mb-5">
@@ -4251,27 +4626,30 @@ function LoginPage({ onLogin, onSignup, onForgot }: { onLogin: () => void; onSig
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-6">
             <div>
-              <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Work Email</label>
-              <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="you@company.com" className={inputCls}/>
+              <div className="relative">
+                <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder=" " aria-label="Company email" className={inputCls}/>
+                <label className={floatingLabelCls}>Company email</label>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">For example 'you@companyname.com'</p>
             </div>
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider">Password</label>
-                <button type="button" onClick={onForgot} className="text-[11px] text-indigo-600 hover:text-indigo-700 font-medium">Forgot password?</button>
-              </div>
               <div className="relative">
-                <input value={password} onChange={e => setPassword(e.target.value)} type={showPw?"text":"password"} placeholder="Enter your password" className={inputCls + " pr-10"}/>
-                <button type="button" onClick={() => setShowPw(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  {showPw ? <EyeOff size={14}/> : <Eye size={14}/>}
+                <input value={password} onChange={e => setPassword(e.target.value)} type={showPw?"text":"password"} placeholder=" " aria-label="Password" className={inputCls + " pr-12"}/>
+                <label className={floatingLabelCls}>Password</label>
+                <button type="button" onClick={() => setShowPw(v => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-indigo-600">
+                  {showPw ? <EyeOff size={16}/> : <Eye size={16}/>}
                 </button>
+              </div>
+              <div className="mt-1.5 flex justify-end">
+                <button type="button" onClick={onForgot} className="text-[11px] font-medium text-indigo-600 transition-colors hover:text-indigo-700">Forgot password?</button>
               </div>
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-xl text-[13px] font-bold text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-60 mt-1"
+              className="h-[54px] w-full rounded-xl text-[15px] font-bold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:opacity-60"
               style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}
             >
               {loading ? (
@@ -4289,16 +4667,17 @@ function LoginPage({ onLogin, onSignup, onForgot }: { onLogin: () => void; onSig
             <div className="flex-1 h-px bg-gray-200"/>
           </div>
 
-          <button className="w-full flex items-center justify-center gap-2.5 py-2.5 border border-gray-200 rounded-xl text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+          <button className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-xl border border-gray-200 text-[13px] font-medium text-gray-700 transition-colors hover:border-indigo-200 hover:bg-indigo-50/40">
             <svg width="16" height="16" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
             Continue with Google
           </button>
 
-          <p className="text-center text-[12px] text-gray-500 mt-6">
-            New to DexoPay?{" "}
-            <button onClick={onSignup} className="text-indigo-600 font-semibold hover:text-indigo-700">Create an account</button>
+          <p className="mt-6 text-center text-[13px] text-gray-500">
+            New to Treflo Pay?{" "}
+            <button onClick={onSignup} className="text-[13px] font-semibold text-indigo-600 hover:text-indigo-700">Create an account</button>
           </p>
         </div>
+        <LegalLinks className="absolute bottom-[22px] left-1/2 -translate-x-1/2 whitespace-nowrap" />
       </div>
     </div>
   );
@@ -4330,18 +4709,18 @@ function ForgotPasswordPage({ onBack }: { onBack: () => void }) {
               <div className="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center mx-auto mb-5">
                 <Mail size={24} className="text-emerald-500"/>
               </div>
-              <h2 className="text-[22px] font-bold text-gray-900 mb-2" style={{ fontFamily:"'Outfit',sans-serif" }}>Check your inbox</h2>
+              <h2 className="text-[22px] font-bold text-gray-900 mb-2" style={{ fontFamily:"'Geist',sans-serif" }}>Check your inbox</h2>
               <p className="text-[13px] text-gray-500 mb-6">We sent a password reset link to <span className="font-medium text-gray-700">{email}</span></p>
               <button onClick={onBack} className="w-full py-2.5 rounded-xl text-[13px] font-bold text-white" style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Back to sign in</button>
             </div>
           ) : (
             <>
-              <h1 className="text-[26px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>Forgot password?</h1>
+              <h1 className="text-[26px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>Forgot password?</h1>
               <p className="text-[13px] text-gray-500 mb-7">Enter your work email and we'll send you a reset link.</p>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Work Email</label>
-                  <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="you@company.com" className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all"/>
+                  <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="you@company.com" className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-gray-900 focus:bg-white transition-all"/>
                 </div>
                 <button type="submit" disabled={loading || !email} className="w-full py-2.5 rounded-xl text-[13px] font-bold text-white disabled:opacity-60 transition-all hover:opacity-90" style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>
                   {loading ? "Sending…" : "Send reset link"}
@@ -4374,7 +4753,7 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
 
   const [loading, setLoading] = useState(false);
 
-  const inputCls = "w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all";
+  const inputCls = "w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-gray-900 focus:bg-white transition-all";
   const selectCls = inputCls + " appearance-none cursor-pointer";
 
   const STEPS = ["Account", "Organisation", "Plan", "Done"];
@@ -4423,7 +4802,7 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
             {/* Step 1 — Account */}
             {step === 1 && (
               <div>
-                <h1 className="text-[24px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>Create your account</h1>
+                <h1 className="text-[24px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>Create your account</h1>
                 <p className="text-[13px] text-gray-500 mb-6">Start your 14-day free trial. No credit card required.</p>
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
@@ -4467,7 +4846,7 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
             {/* Step 2 — Organisation */}
             {step === 2 && (
               <div>
-                <h1 className="text-[24px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>Set up your organisation</h1>
+                <h1 className="text-[24px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>Set up your organisation</h1>
                 <p className="text-[13px] text-gray-500 mb-6">Tell us about your business so we can tailor your experience.</p>
                 <div className="space-y-4">
                   <div>
@@ -4506,7 +4885,7 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
             {step === 3 && (
               <div>
                 <div className="text-center mb-7">
-                  <h1 className="text-[24px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Outfit',sans-serif" }}>Choose your plan</h1>
+                  <h1 className="text-[24px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>Choose your plan</h1>
                   <p className="text-[13px] text-gray-500">14-day free trial on all plans. Cancel anytime.</p>
                 </div>
                 <div className="grid grid-cols-3 gap-4 mb-6">
@@ -4517,11 +4896,11 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
                       className={`relative text-left p-5 rounded-2xl border-2 transition-all ${selectedPlan === plan.id ? "border-indigo-500 bg-indigo-50/60 shadow-lg shadow-indigo-100" : "border-gray-200 hover:border-gray-300 bg-white"}`}
                     >
                       {plan.badge && (
-                        <span className={`absolute -top-2.5 left-4 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${plan.highlight ? "bg-indigo-500 text-white" : "bg-gray-800 text-white"}`}>{plan.badge}</span>
+                        <span className={`status-tag absolute -top-2.5 left-4 ${plan.highlight ? "border-indigo-500 bg-indigo-500 text-white" : "border-gray-800 bg-gray-800 text-white"}`}>{plan.badge}</span>
                       )}
-                      <p className="text-[15px] font-bold text-gray-900 mb-0.5" style={{ fontFamily:"'Outfit',sans-serif" }}>{plan.name}</p>
+                      <p className="text-[15px] font-bold text-gray-900 mb-0.5" style={{ fontFamily:"'Geist',sans-serif" }}>{plan.name}</p>
                       <div className="flex items-baseline gap-0.5 mb-2">
-                        <span className="text-[24px] font-black text-gray-900" style={{ fontFamily:"'Outfit',sans-serif" }}>{plan.price}</span>
+                        <span className="text-[24px] font-black text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>{plan.price}</span>
                         {plan.period && <span className="text-[12px] text-gray-500">{plan.period}</span>}
                       </div>
                       <p className="text-[11px] text-gray-500 mb-4 leading-relaxed">{plan.desc}</p>
@@ -4556,9 +4935,9 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
                 <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center" style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>
                   <ShieldCheck size={28} className="text-white"/>
                 </div>
-                <h1 className="text-[26px] font-bold text-gray-900 mb-2" style={{ fontFamily:"'Outfit',sans-serif" }}>You're all set!</h1>
+                <h1 className="text-[26px] font-bold text-gray-900 mb-2" style={{ fontFamily:"'Geist',sans-serif" }}>You're all set!</h1>
                 <p className="text-[13px] text-gray-500 mb-2">
-                  Welcome to DexoPay, <span className="font-semibold text-gray-700">{firstName || "there"}</span>.<br/>
+                  Welcome to Treflo Pay, <span className="font-semibold text-gray-700">{firstName || "there"}</span>.<br/>
                   Your organisation <span className="font-semibold text-gray-700">{orgName || "workspace"}</span> is ready.
                 </p>
                 <p className="text-[12px] text-indigo-600 bg-indigo-50 rounded-xl px-4 py-2 inline-block mb-7 border border-indigo-100">
@@ -4601,37 +4980,276 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
   );
 }
 
+function SignupFlowPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: () => void }) {
+  const [step, setStep] = useState(1);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const [mobile, setMobile] = useState("");
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [mobileVerified, setMobileVerified] = useState(false);
+  const [otpTarget, setOtpTarget] = useState<"email" | "mobile" | null>(null);
+  const [otp, setOtp] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [businessCategory, setBusinessCategory] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [accountHolder, setAccountHolder] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [ifsc, setIfsc] = useState("");
+  const [kycDocument, setKycDocument] = useState<File | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const inputCls = "h-[54px] w-full rounded-xl border border-[#8f949b] bg-white px-4 text-[14px] text-gray-900 placeholder:text-gray-500 outline-none transition-colors duration-200 focus:border-gray-900";
+  const floatingInputCls = inputCls + " peer pb-1 pt-[18px] placeholder:text-transparent";
+  const floatingLabelCls = "pointer-events-none absolute left-4 top-[7px] text-[11px] font-normal text-gray-500 transition-all duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[14px] peer-focus:top-[7px] peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-gray-700";
+  const labelCls = "block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1.5";
+  const primaryCls = "h-[54px] w-full rounded-xl text-[15px] font-bold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none";
+  const steps = ["Account", "Business", "Settlement bank", "KYC"];
+  const detectedBank = ifsc.startsWith("HDFC") ? "HDFC Bank" : ifsc.startsWith("ICIC") ? "ICICI Bank" : ifsc.startsWith("SBIN") ? "State Bank of India" : ifsc.length >= 4 ? "Bank will be detected automatically" : "";
+  const passwordRequirements = [
+    { label: "Lowercase character", valid: /[a-z]/.test(password) },
+    { label: "Uppercase character", valid: /[A-Z]/.test(password) },
+    { label: "Number", valid: /\d/.test(password) },
+    { label: "14 characters minimum", valid: password.length >= 14 },
+  ];
+  const passwordIsStrong = passwordRequirements.every(requirement => requirement.valid);
+
+  function openOtp(target: "email" | "mobile") { setOtp(""); setOtpTarget(target); }
+  function updateOtp(index: number, value: string) {
+    const digit = value.replace(/\D/g, "").slice(-1);
+    const digits = otp.padEnd(6, " ").split("");
+    digits[index] = digit || " ";
+    setOtp(digits.join("").replace(/\s/g, ""));
+    if (digit && index < 5) document.getElementById(`otp-${index + 1}`)?.focus();
+  }
+  function verifyOtp() {
+    if (otp.length !== 6 || !otpTarget) return;
+    if (otpTarget === "email") setEmailVerified(true);
+    else setMobileVerified(true);
+    setOtpTarget(null);
+  }
+  function completeSignup() {
+    setLoading(true);
+    setTimeout(() => { setLoading(false); onComplete(); }, 900);
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-white">
+      <AuthBrand />
+      <div className="relative flex flex-1 flex-col overflow-y-auto">
+        <header className="flex items-center justify-between border-b border-gray-100 px-8 py-5">
+          <div className="flex items-center gap-2">
+            {steps.map((label, index) => {
+              const number = index + 1;
+              const done = number < step;
+              const active = number === step;
+              return <div key={label} className="flex items-center gap-2">
+                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${done ? "bg-emerald-500 text-white" : active ? "bg-indigo-600 text-white" : "bg-gray-100 text-gray-400"}`}>{done ? <CheckCircle2 size={14}/> : number}</div>
+                <span className={`text-[12px] font-medium ${active ? "text-gray-900" : "text-gray-400"}`}>{label}</span>
+                {index < steps.length - 1 && <div className={`mx-1 h-px w-7 ${done ? "bg-emerald-400" : "bg-gray-200"}`}/>}
+              </div>;
+            })}
+          </div>
+          <p className="text-[12px] text-gray-500">Already have an account? <button onClick={onLogin} className="font-semibold text-indigo-600 hover:text-indigo-700">Sign in</button></p>
+        </header>
+
+        <main className="flex flex-1 items-center justify-center px-8 py-8">
+          <div className="w-full max-w-[420px]">
+            {step === 1 && !emailVerified && <div>
+              <h1 className="text-center text-[32px] font-bold leading-[48px] text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Welcome to Treflo Pay 👋</h1>
+              <p className="mb-8 mt-1 text-center text-[14px] leading-[21px] text-gray-500">We just need a few details to set up your business account.</p>
+              <div className="space-y-6">
+                <div>
+                  <div className="relative">
+                    <input value={fullName} onChange={event => setFullName(event.target.value)} placeholder=" " aria-label="Full legal name" className={floatingInputCls}/>
+                    <label className={floatingLabelCls}>Full legal name</label>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">Full name as it appears on identification document</p>
+                </div>
+                <div>
+                  <div className="relative">
+                    <input value={email} onChange={event => setEmail(event.target.value)} type="email" placeholder=" " aria-label="Company email" className={floatingInputCls}/>
+                    <label className={floatingLabelCls}>Company email</label>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">For example 'you@companyname.com'</p>
+                </div>
+                <div>
+                  <div className="relative">
+                    <input
+                      value={password}
+                      onChange={event => setPassword(event.target.value)}
+                      type={showSignupPassword ? "text" : "password"}
+                      placeholder=" "
+                      aria-label="Create password"
+                      className={floatingInputCls + " pr-12"}
+                    />
+                    <label className={floatingLabelCls}>Create password</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowSignupPassword(current => !current)}
+                      aria-label={showSignupPassword ? "Hide password" : "Show password"}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-indigo-600"
+                    >
+                      {showSignupPassword ? <EyeOff size={16}/> : <Eye size={16}/>}
+                    </button>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2">
+                    {passwordRequirements.map(requirement => {
+                      const hasPassword = password.length > 0;
+                      const stateClass = !hasPassword ? "text-gray-500" : requirement.valid ? "text-emerald-600" : "text-rose-500";
+                      const indicatorClass = !hasPassword ? "bg-gray-300" : requirement.valid ? "bg-emerald-500" : "bg-rose-500";
+                      return (
+                        <div key={requirement.label} className={`flex items-center gap-1.5 text-[11px] leading-[16.5px] transition-colors ${stateClass}`}>
+                          <span className={`flex h-3 w-3 shrink-0 items-center justify-center rounded-full transition-colors ${indicatorClass}`}>
+                            {hasPassword && (requirement.valid ? <Check size={8} strokeWidth={3} className="text-white"/> : <X size={8} strokeWidth={3} className="text-white"/>)}
+                          </span>
+                          {requirement.label}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <button onClick={() => openOtp("email")} disabled={!fullName || !email || !passwordIsStrong} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Sign up for free</button>
+              </div>
+            </div>}
+
+            {step === 1 && emailVerified && !mobileVerified && <div>
+              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50"><CheckCircle2 size={22} className="text-emerald-500"/></div>
+              <h1 className="mb-1 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Let's verify your contact details.</h1>
+              <p className="mb-6 text-[13px] text-gray-500">Your email is verified. Add a mobile number to secure your account.</p>
+              <div className="space-y-4">
+                <div><label className={labelCls}>Mobile Number</label><input value={mobile} onChange={e => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="numeric" placeholder="98765 43210" className={inputCls}/></div>
+                <button onClick={() => openOtp("mobile")} disabled={mobile.length !== 10} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Send OTP</button>
+              </div>
+            </div>}
+
+            {step === 1 && mobileVerified && <div className="text-center">
+              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50"><CheckCircle2 size={28} className="text-emerald-500"/></div>
+              <h1 className="mb-2 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Contact details verified</h1>
+              <p className="mb-6 text-[13px] text-gray-500">Your email and mobile number are verified.</p>
+              <button onClick={() => setStep(2)} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Continue <ChevronRight size={14} className="ml-1 inline"/></button>
+            </div>}
+
+            {step === 2 && <div>
+              <h1 className="mb-1 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Tell us about your business</h1>
+              <p className="mb-6 text-[13px] text-gray-500">This helps us personalize your account and complete verification faster.</p>
+              <div className="space-y-4">
+                <div><label className={labelCls}>Business Name</label><input value={businessName} onChange={e => setBusinessName(e.target.value)} placeholder="Acme Technologies Pvt. Ltd." className={inputCls}/></div>
+                <div><label className={labelCls}>Business Category</label><select value={businessCategory} onChange={e => setBusinessCategory(e.target.value)} className={inputCls + " cursor-pointer"}><option value="">Select category</option>{["Private limited company", "Partnership", "Sole proprietorship", "LLP", "Trust / NGO", "Other"].map(option => <option key={option}>{option}</option>)}</select></div>
+                <div><label className={labelCls}>Industry</label><input list="industry-options" value={industry} onChange={e => setIndustry(e.target.value)} placeholder="Search or select industry" className={inputCls}/><datalist id="industry-options">{["Software & SaaS", "E-commerce & Retail", "Financial Services", "Healthcare", "Education & EdTech", "Logistics & Supply Chain", "Media & Entertainment", "Travel & Hospitality", "Manufacturing"].map(option => <option key={option} value={option}/>)}</datalist></div>
+                <div><label className={labelCls}>GSTIN <span className="normal-case font-normal text-gray-400">(Optional)</span></label><input value={gstin} onChange={e => setGstin(e.target.value.toUpperCase())} placeholder="22AAAAA0000A1Z5" className={inputCls}/></div>
+                <div className="flex gap-3 pt-1"><button onClick={() => setStep(1)} className="rounded-xl border border-gray-200 px-5 py-2.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-50">Back</button><button onClick={() => setStep(3)} disabled={!businessName || !businessCategory || !industry} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Continue <ChevronRight size={14} className="ml-1 inline"/></button></div>
+              </div>
+            </div>}
+
+            {step === 3 && <div>
+              <h1 className="mb-1 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Where should we send your settlements?</h1>
+              <p className="mb-5 text-[13px] text-gray-500">Add the bank account where you want to receive payments.</p>
+              <div className="mb-5 flex gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-3.5"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-indigo-600"/><p className="text-[12px] leading-relaxed text-indigo-900">Your bank details are required to settle payments securely. We use bank-grade encryption and only use this account for settlement transfers.</p></div>
+              <div className="space-y-4">
+                <div><label className={labelCls}>Account Holder Name</label><input value={accountHolder} onChange={e => setAccountHolder(e.target.value)} placeholder="Name as per bank records" className={inputCls}/></div>
+                <div><label className={labelCls}>Account Number</label><input value={accountNumber} onChange={e => setAccountNumber(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Enter account number" className={inputCls}/></div>
+                <div><label className={labelCls}>IFSC Code</label><input value={ifsc} onChange={e => setIfsc(e.target.value.toUpperCase().slice(0, 11))} placeholder="HDFC0001234" className={inputCls}/>{detectedBank && <p className="mt-1.5 text-[11px] font-medium text-emerald-600">{detectedBank}</p>}</div>
+                <div className="flex gap-3 pt-1"><button onClick={() => setStep(2)} className="rounded-xl border border-gray-200 px-5 py-2.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-50">Back</button><button onClick={() => setStep(4)} disabled={!accountHolder || accountNumber.length < 8 || ifsc.length !== 11} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Continue <ChevronRight size={14} className="ml-1 inline"/></button></div>
+              </div>
+            </div>}
+
+            {step === 4 && <div>
+              <h1 className="mb-1 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>KYC Verification</h1>
+              <p className="mb-6 text-[13px] text-gray-500">Upload an identity document to verify your business owner.</p>
+              <div className="rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/50 p-5">
+                <label className={labelCls}>Director / Proprietor ID</label>
+                <p className="mb-4 text-[12px] leading-relaxed text-gray-500">Aadhaar, PAN, or Passport of the business owner. Accepted formats: PDF, JPG, or PNG.</p>
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-3 text-[13px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-50">
+                  <Upload size={16}/>{kycDocument ? "Replace document" : "Upload document"}
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={event => setKycDocument(event.target.files?.[0] || null)}/>
+                </label>
+                {kycDocument && <div className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-[12px] text-emerald-700"><CheckCircle2 size={14}/><span className="truncate">{kycDocument.name}</span></div>}
+              </div>
+              <div className="mt-5 flex gap-3"><button onClick={() => setStep(3)} className="rounded-xl border border-gray-200 px-5 py-2.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-50">Back</button><button onClick={completeSignup} disabled={!kycDocument || loading} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>{loading ? "Verifying…" : "Complete setup"} <ChevronRight size={14} className="ml-1 inline"/></button></div>
+            </div>}
+          </div>
+        </main>
+        <LegalLinks className="absolute bottom-[22px] left-1/2 -translate-x-1/2 whitespace-nowrap" />
+      </div>
+
+      {otpTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
+        <div className="w-full max-w-[380px] rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50">{otpTarget === "email" ? <Mail size={20} className="text-indigo-600"/> : <Phone size={20} className="text-indigo-600"/>}</div>
+          <h2 className="mb-1 text-[20px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Verify your {otpTarget === "email" ? "email" : "mobile number"}</h2>
+          <p className="mb-5 text-[13px] text-gray-500">Enter the 6-digit OTP sent to {otpTarget === "email" ? email : `+91 ${mobile}`}.</p>
+          <div className="mb-5 flex justify-between gap-2">{Array.from({ length: 6 }, (_, index) => <input key={index} id={`otp-${index}`} value={otp[index] || ""} onChange={e => updateOtp(index, e.target.value)} inputMode="numeric" maxLength={1} className="h-11 w-11 rounded-xl border border-gray-200 bg-gray-50 text-center text-[16px] font-bold text-gray-900 outline-none focus:border-gray-900 focus:bg-white"/>)}</div>
+          <button onClick={verifyOtp} disabled={otp.length !== 6} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Verify OTP</button>
+          <button onClick={() => setOtpTarget(null)} className="mt-3 w-full text-[12px] font-medium text-gray-500 hover:text-gray-700">Cancel</button>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ROOT APP
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function App() {
   const [authScreen, setAuthScreen] = useState<AuthScreen | null>(() =>
-    localStorage.getItem("dexopay_session") === "1" ? null : "login"
+    localStorage.getItem("treflopay_session") === "1" ? null : "login"
   );
   const [page, setPage] = useState<PageId>("dashboard");
+  const [settingsView, setSettingsView] = useState<SettingsView>("overview");
+  const [settingsNavigationKey, setSettingsNavigationKey] = useState(0);
   const [selectedReport, setSelectedReport] = useState<ReportType>("transactions");
   const [selectedBatch, setSelectedBatch] = useState<typeof BULK_BATCHES[number]>(BULK_BATCHES[0]);
   const [isDark, setIsDark] = useState(false);
   const [kycVerified] = useState(false);
-  const [kycDismissed, setKycDismissed] = useState(false);
+  const [kycDismissed, setKycDismissed] = useState(() => sessionStorage.getItem("treflopay_kyc_dismissed") === "1");
   const [kycOnboarding, setKycOnboarding] = useState(false);
 
-  function handleLogin() { localStorage.setItem("dexopay_session", "1"); setAuthScreen(null); }
-  function handleLogout() { localStorage.removeItem("dexopay_session"); setAuthScreen("login"); }
+  function handleLogin() {
+    localStorage.setItem("treflopay_session", "1");
+    sessionStorage.removeItem("treflopay_kyc_dismissed");
+    setKycDismissed(false);
+    setAuthScreen(null);
+  }
+  function handleLogout() {
+    localStorage.removeItem("treflopay_session");
+    sessionStorage.removeItem("treflopay_kyc_dismissed");
+    setKycDismissed(false);
+    setKycOnboarding(false);
+    setAuthScreen("login");
+  }
+  function dismissKycNudge() {
+    sessionStorage.setItem("treflopay_kyc_dismissed", "1");
+    setKycDismissed(true);
+  }
+  function handlePageChange(nextPage: PageId) {
+    if (nextPage === "settings") {
+      setSettingsView("overview");
+      setSettingsNavigationKey(current => current + 1);
+    }
+    setPage(nextPage);
+  }
+  function openSettingsView(view: SettingsView) {
+    setSettingsView(view);
+    setSettingsNavigationKey(current => current + 1);
+    setPage("settings");
+  }
 
   if (authScreen === "login") return <LoginPage onLogin={handleLogin} onSignup={() => setAuthScreen("signup")} onForgot={() => setAuthScreen("forgot")} />;
   if (authScreen === "forgot") return <ForgotPasswordPage onBack={() => setAuthScreen("login")} />;
-  if (authScreen === "signup") return <SignupPage onLogin={() => setAuthScreen("login")} onComplete={handleLogin} />;
+  if (authScreen === "signup") return <SignupFlowPage onLogin={() => setAuthScreen("login")} onComplete={handleLogin} />;
 
   const themeStyle = isDark
     ? {}
     : Object.fromEntries(Object.entries(LIGHT_VARS)) as React.CSSProperties;
 
   const PAGES: Record<PageId, React.ReactNode> = {
-    dashboard:      <DashboardPage />,
+    dashboard:      <DashboardPage onViewAllTransactions={(tab) => setPage(tab === "payin" ? "payin" : "payouts")} />,
     wallet:         <WalletPage onAddMoney={() => setPage("wallet-add-money")} />,
     "wallet-add-money": <AddMoneyPage onBack={() => setPage("wallet")} />,
+    "on-off-ramp":  <OnOffRampPage />,
     payin:          <PayinPage />,
     payments:       <PaymentsPage />,
     transactions:   <TransactionsPage />,
@@ -4651,24 +5269,25 @@ export default function App() {
     "webhooks-ip":  <WebhooksIPPage />,
     developers:     <DevelopersPage />,
     team:           <TeamPage />,
-    settings:       <SettingsPage />,
+    settings:       <SettingsExperiencePage initialView={settingsView} navigationKey={settingsNavigationKey} />,
+    help:           <HelpSupportPage />,
   };
 
   return (
     <ThemeCtx.Provider value={{ isDark }}>
       <div
         className="flex h-screen overflow-hidden"
-        style={{ fontFamily:"'Inter',sans-serif", ...themeStyle, backgroundColor:"var(--background)", color:"var(--foreground)" }}
+        style={{ fontFamily:"'Geist',sans-serif", ...themeStyle, backgroundColor:"var(--background)", color:"var(--foreground)" }}
       >
-        <Sidebar active={page} setActive={setPage} onLogout={handleLogout} toggleDark={() => setIsDark(d => !d)} />
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          <TopNav isDark={isDark} activePage={page} setActivePage={setPage} />
+        <Sidebar active={page} setActive={handlePageChange} onLogout={handleLogout} toggleDark={() => setIsDark(d => !d)} />
+        <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden">
+          <TopNav isDark={isDark} activePage={page} setActivePage={handlePageChange} openSettingsView={openSettingsView} />
           {PAGES[page]}
         </div>
 
-        {!kycVerified && !kycDismissed && !kycOnboarding && (
+        {!kycVerified && !kycDismissed && !kycOnboarding && page !== "on-off-ramp" && (
           <KYCToast
-            onDismiss={() => setKycDismissed(true)}
+            onDismiss={dismissKycNudge}
             onComplete={() => setKycOnboarding(true)}
           />
         )}
