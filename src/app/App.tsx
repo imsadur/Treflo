@@ -5197,7 +5197,11 @@ export default function App() {
   const [authScreen, setAuthScreen] = useState<AuthScreen | null>(() =>
     localStorage.getItem("treflopay_session") === "1" ? null : "login"
   );
-  const [page, setPage] = useState<PageId>("dashboard");
+  const [page, setPage] = useState<PageId>(() =>
+    new URLSearchParams(window.location.search).get("page") === "on-off-ramp"
+      ? "on-off-ramp"
+      : "dashboard"
+  );
   const [settingsView, setSettingsView] = useState<SettingsView>("overview");
   const [settingsNavigationKey, setSettingsNavigationKey] = useState(0);
   const [selectedReport, setSelectedReport] = useState<ReportType>("transactions");
