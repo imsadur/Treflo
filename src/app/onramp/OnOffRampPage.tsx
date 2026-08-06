@@ -5,6 +5,8 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BadgeCheck,
+  Bell,
   Building2,
   Check,
   ChevronRight,
@@ -31,12 +33,13 @@ import trefloPayDarkLogo from "../../../trefloPayLogo.svg";
 import trefloPayLightLogo from "../../../trefloPayLogo_LM.svg";
 
 type Mode = "buy" | "sell";
-type Step = "quote" | "review" | "transfer" | "processing" | "success";
+type Step = "quote" | "review" | "processing" | "success";
 type AssetCode = "USDT" | "USDC" | "ETH" | "BTC";
 type NetworkCode = "BEP20" | "ERC20" | "Polygon" | "TRC20" | "Bitcoin";
-type RampView = "account" | "buy" | "sell" | "orders" | "order-detail" | "help";
+type RampView = "account" | "buy" | "sell" | "orders" | "order-detail" | "help" | "notifications";
 type OrderStatus = "Completed" | "Processing" | "Failed";
 type VerificationStatus = "verified" | "pending" | "rejected";
+type KybState = "not-started" | "started" | "submitted" | "approved" | "rejected";
 
 type RampOrder = {
   id: string;
@@ -111,8 +114,19 @@ function formatCrypto(value: number, asset: AssetCode) {
   }).format(Math.max(0, Number.isFinite(value) ? value : 0));
 }
 
+function formatCompactINR(value: number) {
+  if (value >= 100000) return `₹${(value / 100000).toFixed(value % 100000 ? 1 : 0)}L`;
+  if (value >= 1000) return `₹${(value / 1000).toFixed(value % 1000 ? 1 : 0)}k`;
+  return formatINR(value, 0);
+}
+
 function truncateAddress(address: string) {
   return `${address.slice(0, 8)}…${address.slice(-6)}`;
+}
+
+function initialKybState(): KybState {
+  const requestedState = new URLSearchParams(window.location.search).get("kyb");
+  return requestedState === "started" || requestedState === "submitted" || requestedState === "approved" || requestedState === "rejected" ? requestedState : "not-started";
 }
 
 function AssetMark({ code }: { code: AssetCode }) {
@@ -141,19 +155,23 @@ export function OnOffRampPage() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const [quoteAge, setQuoteAge] = useState(42);
-  const [view, setView] = useState<RampView>("buy");
+  const [view, setView] = useState<RampView>(() => new URLSearchParams(window.location.search).has("kyb") ? "account" : "buy");
   const [selectedOrder, setSelectedOrder] = useState<RampOrder | null>(null);
   const [processingPhase, setProcessingPhase] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notificationReturnView, setNotificationReturnView] = useState<RampView>("buy");
+  const [notificationsRead, setNotificationsRead] = useState(false);
   const [modalOpen, setModalOpen] = useState(true);
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
   const [liveRates, setLiveRates] = useState<Record<AssetCode, number>>(() => Object.fromEntries(ASSETS.map(item => [item.code, item.buyRate])) as Record<AssetCode, number>);
   const [rateStatus, setRateStatus] = useState<"loading" | "live" | "fallback">("loading");
-  const [walletBalance, setWalletBalance] = useState(20500);
+  const [walletBalance, setWalletBalance] = useState(100000);
   const [assetBalances, setAssetBalances] = useState<Record<AssetCode, number>>({ USDT:250, USDC:125, ETH:0.85, BTC:0.025 });
   const [kycStatus] = useState<VerificationStatus>("verified");
-  const [kybStatus, setKybStatus] = useState<VerificationStatus>("pending");
-  const [documentsRequired, setDocumentsRequired] = useState(true);
+  const [kybState, setKybState] = useState<KybState>(initialKybState);
+  const [kybModalOpen, setKybModalOpen] = useState(false);
+  const [additionalVerificationOpen, setAdditionalVerificationOpen] = useState(false);
+  const kybStatus: VerificationStatus = kybState === "approved" ? "verified" : kybState === "rejected" ? "rejected" : "pending";
 
   const asset = ASSETS.find(item => item.code === assetCode) ?? ASSETS[0];
   const spotRate = liveRates[assetCode] || asset.buyRate;
@@ -166,12 +184,13 @@ export function OnOffRampPage() {
   const networkFeeFiat = 10;
   const networkFeeCrypto = rate > 0 ? networkFeeFiat / rate : 0;
   const cryptoReceived = Math.max(0, (parsedFiat - platformFee - gatewayFee - networkFeeFiat) / rate);
-  const fiatReceived = Math.max(0, parsedCrypto * rate - platformFee - tdsFee);
+  const fiatReceived = Math.max(0, parsedCrypto * rate - platformFee - tdsFee - networkFeeFiat);
   const totalFees = mode === "buy" ? platformFee + gatewayFee + networkFeeFiat : platformFee + tdsFee + networkFeeFiat;
   const hasLowBalance = mode === "buy" && parsedFiat > walletBalance;
   const availableCrypto = assetBalances[assetCode];
   const hasLowCryptoBalance = mode === "sell" && parsedCrypto > availableCrypto;
   const hasNoAmount = mode === "buy" ? parsedFiat <= 0 : parsedCrypto <= 0;
+  const needsEnhancedVerification = mode === "buy" && parsedFiat > 50000 && kybState !== "approved";
   const activeVpa = "121virtualpayid@HDFC";
   const currentOrder: RampOrder = {
     id:"TZ8841283",
@@ -195,7 +214,7 @@ export function OnOffRampPage() {
     if (mode === "buy") {
       if (!parsedFiat) return "Enter an amount to continue.";
       if (parsedFiat < 500) return "Minimum purchase amount is ₹500.";
-      if (parsedFiat > 50000) return "Maximum purchase amount for this transaction is ₹50,000.";
+      if (parsedFiat > 500000) return "Maximum purchase amount for this transaction is ₹5,00,000.";
     } else {
       if (!parsedCrypto) return "Enter an amount to continue.";
       if (fiatReceived < 500) return `Minimum payout is ₹500. Increase the ${assetCode} amount.`;
@@ -210,10 +229,11 @@ export function OnOffRampPage() {
   }, []);
 
   useEffect(() => {
+    if (step !== "quote") return;
     void refreshQuote();
     const timer = window.setInterval(() => void refreshQuote(false), 60000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [step]);
 
   useEffect(() => {
     if (step !== "processing") return;
@@ -260,6 +280,12 @@ export function OnOffRampPage() {
     setSelectedOrder(order ?? null);
     setMenuOpen(false);
     setView("orders");
+  }
+
+  function openNotifications() {
+    setNotificationReturnView(view === "sell" ? "sell" : "buy");
+    setMenuOpen(false);
+    setView("notifications");
   }
 
   function downloadReceipt(order: RampOrder) {
@@ -318,6 +344,11 @@ export function OnOffRampPage() {
       setError("This quote expired. Refresh it before continuing.");
       return;
     }
+    if (needsEnhancedVerification) {
+      setError("");
+      setAdditionalVerificationOpen(true);
+      return;
+    }
     if (mode === "buy") {
       const validWallet = /^0x[a-fA-F0-9]{40}$/.test(walletAddress.trim());
       if (!validWallet) {
@@ -333,8 +364,12 @@ export function OnOffRampPage() {
   }
 
   function confirmOrder() {
+    if (!quoteAge) {
+      setError("This quote expired. Go back and refresh the price before confirming.");
+      return;
+    }
     setError("");
-    setStep(mode === "buy" ? "processing" : "transfer");
+    setStep("processing");
   }
 
   function addBalance() {
@@ -349,6 +384,11 @@ export function OnOffRampPage() {
     }
     setFiatAmount(String(walletBalance));
     setError("");
+    setQuoteAge(42);
+    if (walletBalance > 50000 && kybState !== "approved") {
+      setAdditionalVerificationOpen(true);
+      return;
+    }
     setStep("review");
   }
 
@@ -362,7 +402,19 @@ export function OnOffRampPage() {
       setError(`Add ${assetCode} to continue.`);
       return;
     }
+    const availablePlatformFee = Math.max(2, availableCrypto * rate * 0.0025);
+    const availableTdsFee = availableCrypto * rate * 0.01;
+    const availablePayout = Math.max(0, availableCrypto * rate - availablePlatformFee - availableTdsFee - networkFeeFiat);
     setCryptoAmount(String(availableCrypto));
+    setQuoteAge(42);
+    if (availablePayout < 500) {
+      setError(`Your available ${assetCode} balance is below the ₹500 minimum payout.`);
+      return;
+    }
+    if (availablePayout > 200000) {
+      setError("Your available balance exceeds the ₹2,00,000 transaction limit. Enter a smaller amount.");
+      return;
+    }
     setError("");
     setStep("review");
   }
@@ -376,7 +428,6 @@ export function OnOffRampPage() {
   function goBack() {
     setError("");
     if (step === "review") setStep("quote");
-    else if (step === "transfer") setStep("review");
   }
 
   const primaryLabel = mode === "buy" ? "Confirm & Buy" : "Confirm & Sell";
@@ -386,8 +437,6 @@ export function OnOffRampPage() {
   const flowBarTitle = view === "buy" || view === "sell"
     ? step === "review"
       ? "Review order"
-      : step === "transfer"
-        ? "Complete transfer"
       : step === "processing"
         ? "Order status"
         : step === "success"
@@ -396,8 +445,8 @@ export function OnOffRampPage() {
     : null;
   const pageTitle = view === "order-detail"
     ? "Order details"
-    : flowBarTitle ?? ({ account:"My Account", buy:"Buy crypto", sell:"Sell crypto", orders:"Order history", help:"Help & Support" } as const)[view as Exclude<RampView, "order-detail">];
-  const showBackNavigation = view === "order-detail" || Boolean(flowBarTitle);
+    : flowBarTitle ?? ({ account:"My Account", buy:"Buy crypto", sell:"Sell crypto", orders:"Order history", help:"Help & Support", notifications:"Notifications" } as const)[view as Exclude<RampView, "order-detail">];
+  const showBackNavigation = view === "order-detail" || view === "notifications" || Boolean(flowBarTitle);
   const showHomeLogo = (view === "buy" || view === "sell") && step === "quote";
   const detailTone = detailOrder.status === "Failed" ? "rose" : detailOrder.mode === "Sell" ? "rose" : "indigo";
   const detailHeadline = detailOrder.status === "Failed"
@@ -425,7 +474,7 @@ export function OnOffRampPage() {
                 <>
                   <button
                     type="button"
-                    onClick={() => view === "order-detail" ? setView("orders") : step === "success" ? resetFlow(mode) : step === "processing" ? setStep("review") : goBack()}
+                    onClick={() => view === "notifications" ? setView(notificationReturnView) : view === "order-detail" ? setView("orders") : step === "success" ? resetFlow(mode) : step === "processing" ? setStep("review") : goBack()}
                     aria-label="Go back"
                     className="flex h-10 w-10 items-center justify-center rounded-xl text-foreground hover:bg-muted/50"
                   >
@@ -447,7 +496,14 @@ export function OnOffRampPage() {
                   ) : (
                     <h1 className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[18px] font-semibold text-foreground">{pageTitle}</h1>
                   )}
-                  <button type="button" onClick={() => { setMenuOpen(false); setModalOpen(false); }} aria-label="Close ramp" className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted/50 hover:text-foreground"><X size={17}/></button>
+                  {showHomeLogo ? (
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={openNotifications} aria-label="Open notifications" className="relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"><Bell size={18}/>{!notificationsRead && <span className="absolute right-[7px] top-[7px] h-2 w-2 rounded-full border-2 border-card bg-rose-500"/>}</button>
+                      <button type="button" onClick={() => { setMenuOpen(false); setModalOpen(false); }} aria-label="Close ramp" className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted/50 hover:text-foreground"><X size={17}/></button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => { setMenuOpen(false); setModalOpen(false); }} aria-label="Close ramp" className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted/50 hover:text-foreground"><X size={17}/></button>
+                  )}
                 </>
               )}
             </header>
@@ -456,7 +512,7 @@ export function OnOffRampPage() {
               {menuOpen && (
               <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} exit={{ opacity:0 }} className="absolute inset-x-0 bottom-0 top-[86px] z-20 bg-slate-950/35 backdrop-blur-[1px]" onClick={() => setMenuOpen(false)}>
                 <motion.nav initial={{ x:-32, opacity:0 }} animate={{ x:0, opacity:1 }} exit={{ x:-24, opacity:0 }} transition={{ duration:0.22, ease:"easeOut" }} className="flex h-full w-[84%] max-w-[330px] flex-col border-r border-border bg-card px-5 pb-5 pt-4 shadow-2xl" onClick={event => event.stopPropagation()}>
-                  <button type="button" onClick={() => openView("account")} className="mb-6 w-full rounded-2xl border border-border bg-muted/30 p-4 text-left transition-all hover:border-indigo-500/30 hover:bg-indigo-500/[0.05] active:scale-[0.99]">
+                  <button type="button" onClick={() => openView("account")} className="mb-6 w-full rounded-2xl border border-border bg-muted/25 p-4 text-left transition-all hover:border-indigo-500/30 hover:bg-indigo-500/[0.04] active:scale-[0.99]">
                     <div className="flex items-center gap-3">
                       <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500 text-[15px] font-bold text-white">AL</span>
                       <div className="min-w-0 flex-1"><p className="truncate text-[14px] font-semibold text-foreground">Ardour Labs Pvt. Ltd.</p><p className="mt-0.5 text-[11px] text-muted-foreground">Business account</p></div>
@@ -464,15 +520,14 @@ export function OnOffRampPage() {
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2"><VerificationBadge label="KYC" status={kycStatus}/><VerificationBadge label="KYB" status={kybStatus}/></div>
                   </button>
-                  <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Menu</p>
                   <div className="space-y-1.5">
                     {([
                       ["buy","Buy",CreditCard],
                       ["sell","Sell",Landmark],
                       ["orders","Orders",FileText],
                     ] as [RampView, string, typeof Building2][]).map(([id,label,Icon]) => (
-                      <button key={id} type="button" onClick={() => openView(id)} className={`flex h-[52px] w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-medium transition-all ${view === id ? "bg-indigo-500/10 text-indigo-600" : "text-foreground hover:bg-muted/50"}`}>
-                        <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${view === id ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground"}`}><Icon size={18}/></span><span className="flex-1">{label}</span><ChevronRight size={17} className={view === id ? "text-indigo-500" : "text-muted-foreground"}/>
+                      <button key={id} type="button" onClick={() => openView(id)} className={`group flex h-[50px] w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-medium transition-colors ${view === id ? "text-indigo-600" : "text-foreground hover:text-indigo-500"}`}>
+                        <Icon size={19} className={`transition-colors ${view === id ? "text-indigo-500" : "text-muted-foreground group-hover:text-indigo-500"}`}/><span className="flex-1">{label}</span><ChevronRight size={17} className={`transition-colors ${view === id ? "text-indigo-500" : "text-muted-foreground group-hover:text-indigo-500"}`}/>
                       </button>
                     ))}
                   </div>
@@ -486,7 +541,8 @@ export function OnOffRampPage() {
               {(view === "buy" || view === "sell") && (
                 <div className="min-h-full">
               {step === "quote" && (
-                <div className="flex min-h-full flex-col px-6 pb-6 sm:px-9">
+                <div className="flex min-h-full flex-col">
+                  <section className="px-6 pb-5 sm:px-9">
                   <div className="mx-auto grid h-12 w-[286px] grid-cols-2 rounded-full bg-muted p-[3px]">
                     {(["buy","sell"] as Mode[]).map(item => (
                       <button key={item} type="button" onClick={() => resetFlow(item)} className={`rounded-full text-[16px] font-medium transition-colors ${mode === item ? item === "sell" ? "bg-rose-500 text-white shadow-sm" : "bg-indigo-500 text-white shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{item === "buy" ? "Buy" : "Sell"}</button>
@@ -496,7 +552,7 @@ export function OnOffRampPage() {
                   <div className="mt-6 space-y-5">
                     <div>
                       <label className="mb-2 block text-[14px] font-medium text-foreground">{mode === "buy" ? "You pay" : "You sell"}</label>
-                      <div className="flex h-[78px] items-center rounded-xl border border-[#8f949b] bg-white px-4 transition-colors duration-200 focus-within:border-gray-900 dark:border-input dark:bg-card dark:focus-within:border-foreground">
+                      <div className="flex h-[78px] items-center rounded-xl border border-gray-200 bg-white px-4 transition-colors duration-200 focus-within:border-gray-900 dark:border-border dark:bg-card dark:focus-within:border-foreground">
                         <input
                           value={mode === "buy" ? fiatAmount : cryptoAmount}
                           onChange={event => {
@@ -530,13 +586,12 @@ export function OnOffRampPage() {
                           <span>Low {assetCode} balance. You have {formatCrypto(availableCrypto, assetCode)} {assetCode} available.</span>
                         </div>
                       )}
-                      {mode === "sell" && !hasLowCryptoBalance && !hasNoAmount && <p className="mt-2 text-[11px] text-muted-foreground">Available balance: {formatCrypto(availableCrypto, assetCode)} {assetCode}</p>}
                       {hasNoAmount && <p className="mt-2 text-[11px] text-muted-foreground">Enter amount to continue</p>}
                     </div>
 
                     <div>
                       <label className="mb-2 block text-[14px] font-medium text-foreground">You get</label>
-                      <div className="flex h-[78px] items-center rounded-xl border border-[#8f949b] bg-white px-4 transition-colors duration-200 dark:border-input dark:bg-card">
+                      <div className="flex h-[78px] items-center rounded-xl border border-gray-200 bg-white px-4 transition-colors duration-200 dark:border-border dark:bg-card">
                         <output aria-live="polite" aria-label="Calculated amount you receive" className="min-w-0 flex-1 text-[26px] font-semibold text-gray-950 dark:text-foreground">{mode === "buy" ? formatCrypto(cryptoReceived, assetCode) : formatINR(fiatReceived, 0)}</output>
                         {mode === "buy" ? (
                           <label className="flex items-center gap-2 rounded-full bg-muted px-3 py-2.5"><img src={ASSET_MARKS[assetCode]} alt="" className="h-[18px] w-[18px] object-contain"/><select value={assetCode} onChange={event => changeAsset(event.target.value as AssetCode)} className="bg-transparent text-[14px] font-medium text-foreground outline-none">{ASSETS.map(item => <option key={item.code}>{item.code}</option>)}</select></label>
@@ -551,21 +606,25 @@ export function OnOffRampPage() {
                     </div>
 
                     <div>
-                      <label className="mb-2 block text-[14px] font-medium text-foreground">{mode === "buy" ? "Pay using" : "Receive using"}</label>
-                      <div className="flex h-[78px] items-center rounded-xl border border-[#8f949b] bg-white px-4 transition-colors duration-200 dark:border-input dark:bg-card">
-                        <div className="min-w-0 flex-1"><p className="text-[18px] font-medium text-foreground">VPA</p><p className="truncate text-[11px] text-muted-foreground">{activeVpa}</p></div>
-                        <span className="flex items-center gap-2 rounded-full bg-muted px-3 py-2.5 text-[14px] font-medium text-foreground"><Wallet size={18}/>{walletBalance >= 1000 ? `₹${(walletBalance / 1000).toFixed(walletBalance % 1000 ? 1 : 0)}k` : formatINR(walletBalance, 0)}</span>
+                      <label className="mb-2 block text-[14px] font-medium text-foreground">{mode === "buy" ? "Pay using" : "Selling from"}</label>
+                      <div className="flex h-[78px] items-center rounded-xl border border-gray-200 bg-white px-4 transition-colors duration-200 dark:border-border dark:bg-card">
+                        {mode === "buy" ? (
+                          <><div className="min-w-0 flex-1"><p className="text-[18px] font-medium text-foreground">VPA</p><p className="truncate text-[11px] text-muted-foreground">{activeVpa}</p></div><span className="flex items-center gap-2 rounded-full bg-muted px-3 py-2.5 text-[14px] font-medium text-foreground"><Wallet size={18}/>{formatCompactINR(walletBalance)}</span></>
+                        ) : (
+                          <><img src={ASSET_MARKS[assetCode]} alt="" className="mr-3 h-7 w-7 flex-shrink-0 object-contain"/><div className="min-w-0 flex-1"><p className="truncate text-[16px] font-medium text-foreground">{truncateAddress(walletAddress)}</p><p className="mt-0.5 truncate text-[11px] uppercase tracking-[0.04em] text-muted-foreground">{network} wallet · {formatCrypto(availableCrypto, assetCode)} {assetCode} available</p></div><button type="button" onClick={() => copy(walletAddress, "quote-sell-wallet")} aria-label="Copy sell wallet address" className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">{copied === "quote-sell-wallet" ? <Check size={17} className="text-emerald-500"/> : <Copy size={17}/>}</button></>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-auto pt-8">
+                  </section>
+                  <footer className="mt-auto bg-card px-6 pt-4 sm:px-9">
                     {error && <div className="mb-3"><ErrorMessage message={error}/></div>}
-                    <button type="button" disabled={hasNoAmount} onClick={hasLowBalance ? addBalance : hasLowCryptoBalance ? addCryptoBalance : nextFromQuote} className={`h-[54px] w-full rounded-xl text-[16px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${primaryActionClass}`}>{hasLowBalance ? "Add balance" : hasLowCryptoBalance ? `Add ${assetCode}` : "Proceed"}</button>
-                    {hasLowBalance && <button type="button" onClick={buyWithAvailableBalance} className="mt-3 h-[54px] w-full rounded-xl border border-input bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-muted">Buy with available {formatINR(walletBalance, 0)}</button>}
-                    {hasLowCryptoBalance && <button type="button" onClick={sellWithAvailableBalance} className="mt-3 h-[54px] w-full rounded-xl border border-input bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-muted">Sell available {formatCrypto(availableCrypto, assetCode)} {assetCode}</button>}
+                    <button type="button" disabled={hasNoAmount} onClick={quoteError ? nextFromQuote : hasLowBalance ? addBalance : needsEnhancedVerification ? nextFromQuote : hasLowCryptoBalance ? addCryptoBalance : nextFromQuote} className={`h-[54px] w-full rounded-xl text-[16px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${primaryActionClass}`}>{quoteError ? "Proceed" : hasLowBalance ? "Add balance" : needsEnhancedVerification ? "Proceed" : hasLowCryptoBalance ? `Add ${assetCode}` : "Proceed"}</button>
+                    {hasLowBalance && !quoteError && <button type="button" onClick={buyWithAvailableBalance} className="mt-3 h-[54px] w-full rounded-xl border border-input bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-muted">Buy with available {formatINR(walletBalance, 0)}</button>}
+                    {hasLowCryptoBalance && !quoteError && <button type="button" onClick={sellWithAvailableBalance} className="mt-3 h-[54px] w-full rounded-xl border border-input bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-muted">Sell available {formatCrypto(availableCrypto, assetCode)} {assetCode}</button>}
                     <ComplianceFooter/>
-                  </div>
+                  </footer>
                 </div>
               )}
 
@@ -615,14 +674,14 @@ export function OnOffRampPage() {
                   </div>
 
                   <section className="mt-5">
-                    <p className="mb-2 text-[14px] font-medium text-foreground">{mode === "buy" ? "Sending to" : "Receiving using"}</p>
+                    <p className="mb-2 text-[14px] font-medium text-foreground">{mode === "buy" ? "Sending to" : "Receive funds in"}</p>
                     <div className="flex h-[74px] items-center rounded-xl bg-muted/45 px-4">
                       <Wallet size={20} className="mr-3 flex-shrink-0 text-muted-foreground"/>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[16px] font-medium text-foreground">{mode === "buy" ? truncateAddress(walletAddress) : activeVpa}</p>
-                        <p className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">{mode === "buy" ? `${network} network` : "VPA payout"}</p>
+                        <p className="mt-0.5 truncate text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">{mode === "buy" ? `${network} network` : "VPA payout"}</p>
                       </div>
-                      {mode === "buy" && <button type="button" onClick={() => copy(walletAddress, "review-wallet")} aria-label="Copy wallet address" className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground">{copied === "review-wallet" ? <Check size={17} className="text-emerald-500"/> : <Copy size={17}/>}</button>}
+                      <button type="button" onClick={() => copy(mode === "buy" ? walletAddress : activeVpa, "review-wallet")} aria-label={mode === "buy" ? "Copy wallet address" : "Copy VPA"} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground">{copied === "review-wallet" ? <Check size={17} className="text-emerald-500"/> : <Copy size={17}/>}</button>
                     </div>
                   </section>
 
@@ -637,48 +696,15 @@ export function OnOffRampPage() {
                 </div>
               )}
 
-              {step === "transfer" && mode === "sell" && (
-                <div className="flex min-h-full flex-col px-6 pb-6 pt-4 sm:px-9">
-                  <div>
-                    <h2 className="text-[19px] font-semibold text-foreground">Send {formatCrypto(parsedCrypto, assetCode)} {assetCode}</h2>
-                    <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">Transfer the exact amount to this {network} address. Your INR payout starts after confirmation.</p>
-
-                    <div className="mt-6">
-                      <label className="mb-2 block text-[14px] font-medium text-foreground">Deposit address</label>
-                      <div className="flex min-h-[88px] items-center gap-3 rounded-xl border border-[#8f949b] bg-white px-4 dark:border-input dark:bg-card">
-                        <img src={ASSET_MARKS[assetCode]} alt="" className="h-8 w-8 flex-shrink-0 object-contain"/>
-                        <p className="min-w-0 flex-1 break-all text-[13px] font-medium leading-5 text-foreground">0xf18d064ec3ab7b9e900e4daa89798d29e8b4eab5</p>
-                        <button type="button" onClick={() => copy("0xf18d064ec3ab7b9e900e4daa89798d29e8b4eab5", "deposit")} aria-label="Copy deposit address" className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground hover:text-foreground">{copied === "deposit" ? <Check size={17} className="text-emerald-500"/> : <Copy size={17}/>}</button>
-                      </div>
-                    </div>
-
-                    <div className="mt-5 grid grid-cols-2 gap-3">
-                      <div className="rounded-xl bg-rose-500/[0.06] p-4"><p className="text-[12px] text-muted-foreground">Send exactly</p><p className="mt-1.5 text-[16px] font-semibold text-foreground">{formatCrypto(parsedCrypto, assetCode)} {assetCode}</p></div>
-                      <div className="rounded-xl bg-muted/45 p-4"><p className="text-[12px] text-muted-foreground">Address expires</p><p className="mt-1.5 text-[16px] font-semibold text-foreground">29:58</p></div>
-                    </div>
-
-                    <div className="mt-5 flex gap-2.5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4"><AlertTriangle size={17} className="mt-0.5 flex-shrink-0 text-amber-500"/><p className="text-[12px] leading-5 text-muted-foreground">Send only {assetCode} on {network}. Using another asset, network, or amount may delay recovery.</p></div>
-
-                    <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground"><Clock size={14}/>Expires in 29:58</span>
-                      <span className="status-tag border-amber-500/20 bg-amber-500/10 text-amber-500">Awaiting deposit</span>
-                    </div>
-                  </div>
-                  <div className="mt-auto pt-6">
-                    <button type="button" onClick={() => setStep("processing")} className={`h-[54px] w-full rounded-xl text-[16px] font-bold text-white ${primaryActionClass}`}>I’ve sent the crypto</button>
-                  </div>
-                </div>
-              )}
-
               {step === "processing" && (
                 <motion.div initial={{ opacity:0, y:12 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.28, ease:"easeOut" }} className="flex min-h-full flex-col px-8 pb-6 pt-10 text-center">
                   <motion.div animate={{ scale:[1, 1.035, 1] }} transition={{ duration:1.8, repeat:Infinity, ease:"easeInOut" }} className="relative mx-auto h-[76px] w-[76px] rounded-full p-[3px] transition-all duration-700" style={{ background:`conic-gradient(${mode === "sell" ? "#ef4444" : "var(--brand)"} ${processingPhase * 33.34}%, var(--border) 0)` }}>
                     <span className="flex h-full w-full items-center justify-center rounded-full bg-card text-foreground"><Clock size={25}/></span>
                   </motion.div>
                   <h2 className="mt-6 text-[20px] font-semibold text-foreground">{mode === "buy" ? "Placing your order" : "Processing your payout"}</h2>
-                  <p className="mx-auto mt-2 max-w-[310px] text-[11px] leading-5 text-muted-foreground">{mode === "buy" ? `Sit tight — we’re converting ${formatINR(parsedFiat)} into ${assetCode} and sending it to your wallet.` : `Your deposit is confirmed. We’re converting ${assetCode} into INR and sending it to your bank.`}</p>
+                  <p className="mx-auto mt-2 max-w-[310px] text-[11px] leading-5 text-muted-foreground">{mode === "buy" ? `Sit tight — we’re converting ${formatINR(parsedFiat)} into ${assetCode} and sending it to your wallet.` : `We’re debiting ${formatCrypto(parsedCrypto, assetCode)} ${assetCode} from your wallet and sending INR to ${activeVpa}.`}</p>
                   <div className="mx-auto mt-8 max-w-[300px] text-left">
-                    {(mode === "buy" ? ["Payment received",`Converting to ${assetCode}`,"Sending to your wallet"] : ["Deposit received","Converting to INR","Sending to your bank"]).map((label, index) => {
+                    {(mode === "buy" ? ["Payment received",`Converting to ${assetCode}`,"Sending to your wallet"] : ["Sell order placed",`Debiting ${assetCode} wallet`,"Sending INR to your VPA"]).map((label, index) => {
                       const complete = index < processingPhase;
                       const active = index === processingPhase;
                       return (
@@ -700,7 +726,7 @@ export function OnOffRampPage() {
                 <motion.div initial={{ opacity:0, y:16 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.35, ease:"easeOut" }} className="flex min-h-full flex-col px-6 pb-6 pt-[42px] text-center sm:px-9">
                   <motion.span initial={{ scale:0.55, rotate:-18 }} animate={{ scale:1, rotate:0 }} transition={{ type:"spring", stiffness:260, damping:17, delay:0.08 }} className={`mx-auto flex h-[69px] w-[69px] items-center justify-center rounded-full ${mode === "sell" ? "bg-rose-500/10 text-rose-500" : "bg-indigo-500/10 text-indigo-500"}`}><Check size={32} strokeWidth={2.4}/></motion.span>
                   <h2 className="mt-5 text-[20px] font-semibold text-foreground">{mode === "buy" ? `${assetCode} credited` : `${assetCode} redeemed`}</h2>
-                  <p className="mx-auto mt-1.5 max-w-xs text-[14px] leading-5 text-muted-foreground">{mode === "buy" ? "Your crypto has landed in your wallet." : "Your INR payout has been credited to your bank account."}</p>
+                  <p className="mx-auto mt-1.5 max-w-xs text-[14px] leading-5 text-muted-foreground">{mode === "buy" ? "Your crypto has landed in your wallet." : "Your INR payout has been credited to your registered VPA."}</p>
                   <div className={`mx-auto mt-7 flex min-h-[142px] w-full max-w-md flex-col items-center justify-center rounded-2xl px-6 py-6 ${mode === "sell" ? "bg-rose-500/[0.07]" : "bg-indigo-500/[0.06]"}`}>
                     <p className="text-[14px] font-medium uppercase tracking-[0.04em] text-muted-foreground">You received</p>
                     <p className="mt-1.5 text-[28px] font-bold text-foreground">{mode === "buy" ? `${formatCrypto(cryptoReceived, assetCode)} ${assetCode}` : formatINR(fiatReceived)}</p>
@@ -717,6 +743,27 @@ export function OnOffRampPage() {
                   </div>
                 </motion.div>
               )}
+                </div>
+              )}
+
+              {view === "notifications" && (
+                <div className="px-6 pb-6 pt-2 sm:px-9">
+                  <div className="flex items-center justify-between"><p className="text-[12px] text-muted-foreground">Your latest account and product activity.</p><button type="button" onClick={() => setNotificationsRead(true)} className="text-[11px] font-semibold text-indigo-500 hover:text-indigo-400">Mark all read</button></div>
+                  <section className="mt-6"><p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Today</p><div className="overflow-hidden rounded-2xl border border-border bg-card">
+                    <NotificationItem icon={ArrowUp} tone="indigo" title="Buy order completed" description="0.005539 ETH was credited to your wallet." time="10:42 AM" unread={!notificationsRead}/>
+                    {kybState === "approved" ? (
+                      <NotificationItem icon={BadgeCheck} tone="emerald" title="Higher limit unlocked" description="Your KYB is approved. You can now buy up to ₹5,00,000 per day." time="9:20 AM" unread={!notificationsRead}/>
+                    ) : kybState === "submitted" ? (
+                      <NotificationItem icon={Clock} tone="slate" title="KYB verification under review" description="Your documents were submitted securely. Review usually completes within 30 minutes." time="9:20 AM" unread={!notificationsRead}/>
+                    ) : (
+                      <NotificationItem icon={ShieldCheck} tone="indigo" title="Unlock higher purchase limits" description="Complete one-time KYB verification to buy more than ₹50,000." time="9:20 AM" unread={!notificationsRead}/>
+                    )}
+                    <NotificationItem icon={RefreshCw} tone="slate" title="Live prices refreshed" description="Your crypto prices and INR estimates are up to date." time="8:55 AM"/>
+                  </div></section>
+                  <section className="mt-6"><p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Earlier</p><div className="overflow-hidden rounded-2xl border border-border bg-card">
+                    <NotificationItem icon={ArrowDown} tone="rose" title="Sell order completed" description="₹625.79 was sent to your registered VPA." time="Yesterday"/>
+                    <NotificationItem icon={ShieldCheck} tone="indigo" title="Security reminder" description="Never share an OTP or wallet recovery phrase with anyone." time="02 Aug"/>
+                  </div></section>
                 </div>
               )}
 
@@ -772,34 +819,55 @@ export function OnOffRampPage() {
               )}
 
               {view === "account" && (
-                <div className="space-y-5 px-6 pb-6 pt-3 sm:px-9">
-                  <div><h2 className="text-[19px] font-semibold text-foreground">Business account</h2><p className="mt-1 text-[13px] leading-5 text-muted-foreground">Manage identity checks, transaction limits, and company details.</p></div>
-
-                  <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                    <div className="flex items-start gap-3.5"><span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500"><Building2 size={21}/></span><div className="min-w-0"><p className="text-[16px] font-semibold text-foreground">Ardour Labs Private Limited</p><p className="mt-1 text-[12px] text-muted-foreground">CIN U72900KA2017PTC103112</p></div></div>
-                    <div className="mt-5 divide-y divide-border border-y border-border">
-                      <AccountDetailRow label="Account type" value="Business"/>
-                      <AccountDetailRow label="Registered country" value="India"/>
-                      <AccountDetailRow label="Daily ramp limit" value={kybStatus === "verified" && !documentsRequired ? "₹2,00,000" : "₹50,000"}/>
+                <div className="space-y-6 px-6 pb-6 pt-2 sm:px-9">
+                  <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+                    <div className="flex items-start gap-3.5">
+                      <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500"><Building2 size={21}/></span>
+                      <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><p className="truncate text-[16px] font-semibold text-foreground">Ardour Labs Private Limited</p>{kybState === "approved" && <BadgeCheck size={17} className="flex-shrink-0 text-emerald-500" aria-label="Verified business"/>}</div><p className="mt-1 text-[11px] text-muted-foreground">CIN U72900KA2017PTC103112</p></div>
                     </div>
-                  </div>
-
-                  <section>
-                    <h3 className="mb-2.5 text-[14px] font-semibold text-foreground">Verification status</h3>
-                    <div className="overflow-hidden rounded-2xl border border-border bg-card">
-                      <VerificationRow title="KYC verification" description="Authorised person identity" status={kycStatus}/>
-                      <VerificationRow title="KYB verification" description="Company ownership and registration" status={kybStatus}/>
+                    <div className="mt-5 grid grid-cols-3 divide-x divide-border rounded-xl bg-muted/30 px-1 py-3.5">
+                      <AccountMetric label="Account type" value="Business"/>
+                      <AccountMetric label="Country" value="India"/>
+                      <AccountMetric label="Daily limit" value={kybState === "approved" ? "₹5L" : "₹50K"}/>
                     </div>
                   </section>
 
-                  {(kybStatus !== "verified" || documentsRequired) && (
-                    <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4">
-                      <div className="flex gap-3"><AlertTriangle size={19} className="mt-0.5 flex-shrink-0 text-amber-500"/><div><p className="text-[14px] font-semibold text-foreground">Action required</p><p className="mt-1 text-[12px] leading-5 text-muted-foreground">{kybStatus !== "verified" ? "Complete KYB to unlock business transactions and higher limits." : "Upload additional documents to place Buy orders above ₹50,000."}</p></div></div>
-                      <button type="button" onClick={() => kybStatus !== "verified" ? setKybStatus("verified") : setDocumentsRequired(false)} className="mt-4 h-[48px] w-full rounded-xl bg-indigo-500 text-[14px] font-semibold text-white transition-colors hover:bg-indigo-400">{kybStatus !== "verified" ? "Complete KYB" : "Upload documents"}</button>
+                  <section>
+                    <div className="mb-3"><div className="flex items-center justify-between"><h3 className="text-[15px] font-semibold text-foreground">Verification</h3><span className="text-[11px] text-muted-foreground">{kybState === "approved" ? "2 of 2 complete" : "1 of 2 complete"}</span></div><p className="mt-1 text-[10px] text-muted-foreground">KYB verifies your business before higher purchase limits are enabled.</p></div>
+                    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                      <VerificationRow title="KYC verification" description="Authorised person identity" status={kycStatus}/>
+                      <VerificationRow title="KYB verification" description={kybState === "approved" ? "Business verification complete" : kybState === "rejected" ? "Additional information is required" : kybState === "submitted" ? "Documents submitted to Perfios" : kybState === "started" ? "Verification started with Perfios" : "Company ownership and registration"} status={kybStatus} actionLabel={kybState === "not-started" ? "Complete KYB" : kybState === "started" ? "Continue KYB" : kybState === "rejected" ? "Retry verification" : undefined} onAction={() => setKybModalOpen(true)}/>
                     </div>
+                  </section>
+
+                  {kybState === "submitted" && (
+                    <motion.section initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }} className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.045] p-4">
+                      <div className="flex items-start gap-3"><span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600"><FileText size={17}/></span><div><h3 className="text-[14px] font-semibold text-foreground">KYB Verification Submitted</h3><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Your documents have been securely submitted for review.</p></div></div>
+                      <div className="mt-4 grid grid-cols-2 gap-3">
+                        <div className="rounded-xl bg-card p-3"><p className="text-[10px] text-muted-foreground">Status</p><p className="mt-1.5 inline-flex items-center gap-2 text-[12px] font-semibold text-foreground"><span className="h-2 w-2 rounded-full bg-amber-400"/>Under Review</p></div>
+                        <div className="rounded-xl bg-card p-3"><p className="text-[10px] text-muted-foreground">Estimated review time</p><p className="mt-1.5 text-[12px] font-semibold text-foreground">Usually within 30 minutes</p></div>
+                      </div>
+                      <div className="mt-4 border-t border-amber-500/15 pt-3 text-[11px] leading-5 text-muted-foreground"><p>Your purchase limit will automatically increase once verification is approved.</p><p className="mt-1">We’ll notify you as soon as verification is complete.</p></div>
+                      <button type="button" onClick={() => setKybState("approved")} className="mt-3 h-9 rounded-lg border border-amber-500/25 bg-card px-3 text-[11px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/5">Refresh status</button>
+                    </motion.section>
                   )}
 
-                  {kybStatus === "verified" && !documentsRequired && <div className="flex gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-4"><ShieldCheck size={19} className="flex-shrink-0 text-emerald-500"/><div><p className="text-[14px] font-semibold text-foreground">Account fully verified</p><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Your business can use the full daily ramp limit.</p></div></div>}
+                  {kybState === "approved" && (
+                    <motion.section initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }} className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] p-5 text-center">
+                      <motion.span initial={{ scale:0.65 }} animate={{ scale:1 }} transition={{ type:"spring", stiffness:260, damping:18 }} className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600"><BadgeCheck size={26}/></motion.span>
+                      <h3 className="mt-3 text-[16px] font-semibold text-foreground">Verification Complete</h3>
+                      <p className="mx-auto mt-1.5 max-w-[300px] text-[11px] leading-5 text-muted-foreground">Your account is now approved for higher purchase limits.</p>
+                      <div className="mt-4 rounded-xl bg-card px-4 py-3"><p className="text-[10px] text-muted-foreground">New Limit</p><p className="mt-1 text-[18px] font-bold text-foreground">₹5,00,000/day</p></div>
+                      {parsedFiat > 50000 && <button type="button" onClick={() => { setView("buy"); setStep("quote"); setError(""); setQuoteAge(42); }} className="mt-4 h-11 w-full rounded-xl bg-emerald-500 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-400">Continue ₹{new Intl.NumberFormat("en-IN").format(parsedFiat)} purchase</button>}
+                    </motion.section>
+                  )}
+
+                  {kybState === "rejected" && (
+                    <motion.section initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }} className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.045] p-4">
+                      <div className="flex gap-3"><span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-500"><AlertTriangle size={18}/></span><div><h3 className="text-[14px] font-semibold text-foreground">Verification needs attention</h3><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Perfios could not verify one or more documents. Review the details and submit them again.</p></div></div>
+                      <button type="button" onClick={() => setKybModalOpen(true)} className="mt-4 h-10 rounded-lg bg-rose-500 px-4 text-[12px] font-semibold text-white hover:bg-rose-400">Review and retry</button>
+                    </motion.section>
+                  )}
                 </div>
               )}
 
@@ -843,11 +911,71 @@ export function OnOffRampPage() {
                 </div>
               </div>
             )}
+            <AnimatePresence>
+              {additionalVerificationOpen && (
+                <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} exit={{ opacity:0 }} className="absolute inset-0 z-50 flex items-end bg-slate-950/45 backdrop-blur-[2px] sm:items-center sm:justify-center sm:p-5" onClick={() => setAdditionalVerificationOpen(false)}>
+                  <motion.section initial={{ y:30, opacity:0 }} animate={{ y:0, opacity:1 }} exit={{ y:24, opacity:0 }} transition={{ duration:0.24, ease:"easeOut" }} role="dialog" aria-modal="true" aria-labelledby="additional-verification-title" className="w-full rounded-t-[24px] bg-card px-6 pb-6 pt-3 shadow-2xl sm:max-w-[410px] sm:rounded-[22px] sm:p-6" onClick={event => event.stopPropagation()}>
+                    <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border sm:hidden"/>
+                    <div className="flex items-start justify-between gap-4"><span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500"><ShieldCheck size={22}/></span><button type="button" onClick={() => setAdditionalVerificationOpen(false)} aria-label="Close additional verification" className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X size={17}/></button></div>
+
+                    <h2 id="additional-verification-title" className="mt-4 text-[20px] font-semibold leading-7 text-foreground">{kybState === "submitted" ? "Verification under review" : kybState === "rejected" ? "Verification needs attention" : "Additional Verification Required"}</h2>
+                    <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">{kybState === "submitted" ? "Your KYB documents are being reviewed. Higher purchases will unlock automatically after approval." : kybState === "rejected" ? "Update the requested details with Perfios to unlock purchases above ₹50,000." : "To buy more than ₹50,000, regulations require one-time enhanced verification."}</p>
+
+                    {kybState === "submitted" ? (
+                      <div className="mt-5 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3.5"><div><p className="text-[11px] text-muted-foreground">Current status</p><p className="mt-1 inline-flex items-center gap-2 text-[13px] font-semibold text-foreground"><span className="h-2 w-2 rounded-full bg-amber-400"/>Under Review</p></div><div className="text-right"><p className="text-[11px] text-muted-foreground">Usually within</p><p className="mt-1 text-[13px] font-semibold text-foreground">30 minutes</p></div></div>
+                    ) : (
+                      <div className="mt-5 space-y-3 rounded-2xl bg-muted/30 p-4">
+                        {["Takes around 3–5 minutes","Secure document upload","Once approved, you can purchase higher amounts","This is required only once"].map(item => <div key={item} className="flex items-start gap-2.5 text-[12px] leading-5 text-foreground"><span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600"><Check size={12} strokeWidth={2.5}/></span>{item}</div>)}
+                      </div>
+                    )}
+
+                    <div className="mt-6 space-y-2.5">
+                      <button type="button" onClick={() => { setAdditionalVerificationOpen(false); if (kybState === "submitted") setView("account"); else setKybModalOpen(true); }} className="h-[52px] w-full rounded-xl bg-indigo-500 text-[15px] font-semibold text-white transition-colors hover:bg-indigo-400">{kybState === "submitted" ? "View verification status" : kybState === "started" ? "Continue Verification" : kybState === "rejected" ? "Retry Verification" : "Complete Verification"}</button>
+                      <button type="button" onClick={() => { setFiatAmount("50000"); setQuoteAge(42); setError(""); setAdditionalVerificationOpen(false); }} className="h-[50px] w-full rounded-xl border border-input bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-muted">Buy ₹50,000 instead</button>
+                      <button type="button" onClick={() => setAdditionalVerificationOpen(false)} className="h-10 w-full rounded-xl text-[12px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Not now</button>
+                    </div>
+                  </motion.section>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <AnimatePresence>
+              {kybModalOpen && (
+                <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} exit={{ opacity:0 }} className="absolute inset-0 z-[60] flex items-end bg-slate-950/45 backdrop-blur-[2px] sm:items-center sm:justify-center sm:p-5" onClick={() => setKybModalOpen(false)}>
+                  <motion.section initial={{ y:28, opacity:0 }} animate={{ y:0, opacity:1 }} exit={{ y:24, opacity:0 }} transition={{ duration:0.24, ease:"easeOut" }} role="dialog" aria-modal="true" aria-labelledby="kyb-modal-title" className="flex max-h-full w-full flex-col rounded-t-[24px] bg-card px-6 pb-6 pt-3 shadow-2xl sm:max-w-[410px] sm:rounded-[22px] sm:p-6" onClick={event => event.stopPropagation()}>
+                    <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border sm:hidden"/>
+                    <div className="flex items-start justify-between gap-4">
+                      <div><h2 id="kyb-modal-title" className="text-[20px] font-semibold leading-7 text-foreground">Verify your KYB details</h2><p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">Complete a quick one-time verification to unlock higher purchase limits.</p></div>
+                      <button type="button" onClick={() => setKybModalOpen(false)} aria-label="Close KYB verification" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X size={17}/></button>
+                    </div>
+
+                    <div className="mt-6 rounded-2xl border border-border bg-muted/20 p-4">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Verification partner</p>
+                      <div className="mt-3 flex items-center gap-3"><span className="flex h-12 w-28 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-white"><img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBxzFUT4sS6YTE2rb26_o9cqctmYctzjVM0IHUiKea4yWHnUORmD7KUzU&s=10" alt="Perfios logo" className="h-28 w-28 max-w-none object-contain"/></span><div><p className="text-[16px] font-semibold text-foreground">Perfios</p><p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">Trusted business verification</p></div></div>
+                      <div className="mt-4 grid gap-2.5 border-t border-border pt-4">
+                        {["Secure","Encrypted","RBI-compliant documentation"].map(item => <div key={item} className="flex items-center gap-2 text-[12px] text-foreground"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600"><Check size={12} strokeWidth={2.5}/></span>{item}</div>)}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/35 px-4 py-3.5"><div><p className="text-[11px] text-muted-foreground">Estimated time</p><p className="mt-0.5 text-[14px] font-semibold text-foreground">3–5 minutes</p></div><Clock size={20} className="text-indigo-500"/></div>
+
+                    <div className="mt-6 space-y-2.5">
+                      <button type="button" onClick={() => { setKybState(kybState === "started" ? "submitted" : "started"); setKybModalOpen(false); }} className="h-[52px] w-full rounded-xl bg-indigo-500 text-[15px] font-semibold text-white transition-colors hover:bg-indigo-400">{kybState === "started" ? "Continue Verification" : kybState === "rejected" ? "Retry Verification" : "Start Verification"}</button>
+                      <button type="button" onClick={() => setKybModalOpen(false)} className="h-11 w-full rounded-xl text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">I will do it later</button>
+                    </div>
+                  </motion.section>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </section>
         </div>
       )}
     </div>
   );
+}
+
+function NotificationItem({ icon: Icon, tone, title, description, time, unread = false }: { icon: typeof Bell; tone: "indigo" | "emerald" | "rose" | "slate"; title: string; description: string; time: string; unread?: boolean }) {
+  const iconTone = tone === "emerald" ? "bg-emerald-500/10 text-emerald-500" : tone === "rose" ? "bg-rose-500/10 text-rose-500" : tone === "slate" ? "bg-muted text-muted-foreground" : "bg-indigo-500/10 text-indigo-500";
+  return <div className="relative flex min-h-[88px] gap-3 border-b border-border px-4 py-4 last:border-b-0"><span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${iconTone}`}><Icon size={18}/></span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><p className="text-[13px] font-semibold text-foreground">{title}</p><span className="flex-shrink-0 text-[9px] text-muted-foreground">{time}</span></div><p className="mt-1 text-[11px] leading-4 text-muted-foreground">{description}</p></div>{unread && <span className="absolute right-3 top-3 h-1.5 w-1.5 rounded-full bg-indigo-500"/>}</div>;
 }
 
 function ErrorMessage({ message }: { message: string }) {
@@ -860,15 +988,16 @@ function VerificationBadge({ label, status }: { label: string; status: Verificat
     : status === "pending"
       ? "border-amber-500/25 bg-amber-500/10 text-amber-600"
       : "border-rose-500/25 bg-rose-500/10 text-rose-600";
-  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.04em] ${tone}`}>{status === "verified" ? <Check size={11}/> : status === "pending" ? <Clock size={11}/> : <X size={11}/>} {label} {status}</span>;
+  return <span title={`${label} ${status}`} aria-label={`${label} ${status}`} className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold uppercase tracking-[0.04em] ${tone}`}>{status === "verified" ? <BadgeCheck size={14}/> : status === "pending" ? <Clock size={12}/> : <X size={12}/>} {label}</span>;
 }
 
-function VerificationRow({ title, description, status }: { title: string; description: string; status: VerificationStatus }) {
-  return <div className="flex min-h-[76px] items-center justify-between gap-3 border-b border-border px-4 last:border-b-0"><div><p className="text-[14px] font-semibold text-foreground">{title}</p><p className="mt-1 text-[11px] text-muted-foreground">{description}</p></div><VerificationBadge label="" status={status}/></div>;
+function VerificationRow({ title, description, status, actionLabel, onAction }: { title: string; description: string; status: VerificationStatus; actionLabel?: string; onAction?: () => void }) {
+  const statusTone = status === "verified" ? "text-emerald-600" : status === "pending" ? "text-amber-600" : "text-rose-600";
+  return <div className="border-b border-border px-4 py-4 last:border-b-0"><div className="flex items-start justify-between gap-3"><div><p className="text-[14px] font-semibold text-foreground">{title}</p><p className="mt-1 text-[11px] leading-4 text-muted-foreground">{description}</p></div><span className={`inline-flex flex-shrink-0 items-center gap-1.5 text-[11px] font-semibold capitalize ${statusTone}`}>{status === "verified" ? <BadgeCheck size={15}/> : status === "pending" ? <Clock size={13}/> : <X size={13}/>} {status}</span></div>{actionLabel && <button type="button" onClick={onAction} className="mt-3 h-10 rounded-lg bg-indigo-500/10 px-4 text-[12px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-500/15">{actionLabel}</button>}</div>;
 }
 
-function AccountDetailRow({ label, value }: { label: string; value: string }) {
-  return <div className="flex min-h-[48px] items-center justify-between gap-4 text-[13px]"><span className="text-muted-foreground">{label}</span><span className="text-right font-semibold text-foreground">{value}</span></div>;
+function AccountMetric({ label, value }: { label: string; value: string }) {
+  return <div className="min-w-0 px-2 text-center"><p className="truncate text-[9px] text-muted-foreground">{label}</p><p className="mt-1 truncate text-[12px] font-semibold text-foreground">{value}</p></div>;
 }
 
 function ComplianceFooter() {
