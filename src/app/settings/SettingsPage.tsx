@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
+import type { KycStatus } from "../auth/onboardingState";
 import {
   ArrowLeft,
   BadgeIndianRupee,
@@ -8,6 +9,8 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  Clock,
+  CircleDollarSign,
   CircleUserRound,
   Code2,
   Copy,
@@ -21,12 +24,15 @@ import {
   Landmark,
   Languages,
   MoreHorizontal,
+  Moon,
+  MapPin,
   Network,
   Pencil,
   Plus,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
+  Sun,
   UserPlus,
   Users,
   WalletCards,
@@ -37,6 +43,7 @@ export type SettingsView =
   | "overview"
   | "personal"
   | "communications"
+  | "regional"
   | "developers"
   | "business"
   | "team"
@@ -63,6 +70,7 @@ const SETTINGS_GROUPS: Array<{ title: string; items: SettingsItem[] }> = [
     items: [
       { id: "personal", title: "Personal details", description: "Contact information, password, authentication methods, and active sessions.", icon: CircleUserRound, keywords: "user name email phone password passkey language session" },
       { id: "communications", title: "Communication preferences", description: "Choose which operational, security, and product notifications you receive.", icon: Bell, keywords: "email sms push notification alert digest" },
+      { id: "regional", title: "Country and currency", description: "Choose your account country and the currency used across balances, reports, and amounts.", icon: CircleDollarSign, keywords: "country region currency display money locale" },
       { id: "developers", title: "Developer settings", description: "API access, webhooks, event delivery, and developer preferences.", icon: Code2, keywords: "api webhook key developer event integration" },
     ],
   },
@@ -167,12 +175,30 @@ function DetailShell({ title, description, onBack, children, badge }: { title: s
   );
 }
 
-function SettingsOverview({ onOpen }: { onOpen: (id: SettingsItem["id"]) => void }) {
+function SettingsOverview({ onOpen, isDark, onToggleTheme }: { onOpen: (id: SettingsItem["id"]) => void; isDark: boolean; onToggleTheme: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <div className="shrink-0 border-b border-border bg-background px-6 py-5 lg:px-8">
-        <h1 className="text-[21px] font-semibold text-foreground" style={{ fontFamily:"'Geist',sans-serif" }}>Settings</h1>
-        <p className="mt-1 text-[12px] text-muted-foreground">Configure your organisation, products, access, and operational preferences.</p>
+        <div className="flex items-center justify-between gap-5">
+          <div>
+            <h1 className="text-[21px] font-semibold text-foreground" style={{ fontFamily:"'Geist',sans-serif" }}>Settings</h1>
+            <p className="mt-1 text-[12px] text-muted-foreground">Configure your organisation, products, access, and operational preferences.</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            {isDark ? <Moon size={15} className="text-muted-foreground"/> : <Sun size={15} className="text-muted-foreground"/>}
+            <span className="hidden text-[12px] font-medium text-foreground sm:inline">Theme</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isDark}
+              aria-label={`Switch to ${isDark ? "light" : "dark"} theme`}
+              onClick={onToggleTheme}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${isDark ? "bg-indigo-500" : "bg-muted"}`}
+            >
+              <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${isDark ? "translate-x-5" : "translate-x-0"}`}/>
+            </button>
+          </div>
+        </div>
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-7 lg:px-8">
         <div className="mx-auto max-w-6xl space-y-9">
@@ -270,15 +296,151 @@ function CommunicationPreferences({ onBack }: { onBack: () => void }) {
   );
 }
 
+const DEFAULT_REGIONAL_SETTINGS = { country:"India", currency:"INR — Indian Rupee" };
+
+function RegionalSettings({ onBack }: { onBack: () => void }) {
+  const [values, setValues] = useState(DEFAULT_REGIONAL_SETTINGS);
+  const [savedValues, setSavedValues] = useState(DEFAULT_REGIONAL_SETTINGS);
+  const [saved, setSaved] = useState(false);
+  const hasChanges = values.country !== savedValues.country || values.currency !== savedValues.currency;
+
+  function save() {
+    if (!hasChanges) return;
+    setSavedValues(values);
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 1600);
+  }
+
+  return (
+    <DetailShell title="Country and currency" description="Manage the regional defaults used throughout your Treflo Pay account." onBack={onBack}>
+      <SectionCard title="Regional preferences" description="These preferences control how countries, balances, amounts, and reports are displayed." action={<ActionButton variant="primary" onClick={save} disabled={!hasChanges}>{saved ? <><Check size={13}/>Saved</> : "Save changes"}</ActionButton>}>
+        <div className="grid gap-5 p-5 md:grid-cols-2">
+          <div>
+            <label className={labelClass}>Country</label>
+            <div className="relative">
+              <MapPin size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/>
+              <select value={values.country} onChange={event => setValues(current => ({...current,country:event.target.value}))} className={`${inputClass} cursor-pointer pl-9`}>
+                <option>India</option>
+                <option>Singapore</option>
+                <option>United Arab Emirates</option>
+                <option>United Kingdom</option>
+                <option>United States</option>
+              </select>
+            </div>
+            <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Used for regional formats and country-specific product availability.</p>
+          </div>
+          <div>
+            <label className={labelClass}>Default currency</label>
+            <div className="relative">
+              <CircleDollarSign size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/>
+              <select value={values.currency} onChange={event => setValues(current => ({...current,currency:event.target.value}))} className={`${inputClass} cursor-pointer pl-9`}>
+                <option>INR — Indian Rupee</option>
+                <option>USD — US Dollar</option>
+                <option>EUR — Euro</option>
+                <option>GBP — British Pound</option>
+                <option>SGD — Singapore Dollar</option>
+                <option>AED — UAE Dirham</option>
+              </select>
+            </div>
+            <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Used as the default display currency for balances, analytics, and reports.</p>
+          </div>
+        </div>
+        <div className="border-t border-border bg-muted/25 px-5 py-4">
+          <p className="text-[11px] font-semibold text-foreground">Preview</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{values.country} · {values.currency.split(" — ")[0]} · {values.currency.startsWith("INR") ? "₹1,25,000.00" : values.currency.startsWith("USD") ? "$125,000.00" : "125,000.00"}</p>
+        </div>
+      </SectionCard>
+    </DetailShell>
+  );
+}
+
 type BusinessTab = "account" | "business" | "bank" | "tax" | "branding";
 
-function BusinessSettings({ onBack }: { onBack: () => void }) {
+const DEFAULT_ACCOUNT_DETAILS = {
+  name: "Ardour Labs · Treflo Pay",
+  country: "India",
+  timezone: "Asia/Kolkata",
+};
+
+function BusinessAccountDetails({ kycStatus, onOpenKyc }: { kycStatus: KycStatus; onOpenKyc: () => void }) {
+  const [values, setValues] = useState(DEFAULT_ACCOUNT_DETAILS);
+  const [savedValues, setSavedValues] = useState(DEFAULT_ACCOUNT_DETAILS);
+  const [saved, setSaved] = useState(false);
+  const hasChanges = JSON.stringify(values) !== JSON.stringify(savedValues);
+  const kycComplete = kycStatus === "completed";
+  const kycLabel = kycStatus === "completed" ? "Verified" : kycStatus === "in_progress" ? "In progress" : kycStatus === "failed" ? "Action required" : kycStatus === "incomplete" ? "Incomplete" : "Not started";
+  const verificationSteps: Array<{ name: string; description: string; status: "completed" | "in_progress" | "pending" | "action_required" }> = [
+    { name:"Account created", description:"Your Treflo Pay account and workspace are active.", status:"completed" },
+    { name:"Business information", description:"Legal entity and business profile details received.", status:"completed" },
+    { name:"Business email", description:"Your business email address has been verified.", status:"completed" },
+    { name:"Identity and business verification", description:"Verify the business and its authorised representative with Sumsub.", status:kycComplete ? "completed" : kycStatus === "in_progress" ? "in_progress" : kycStatus === "failed" ? "action_required" : "pending" },
+    { name:"Bank verification", description:"Confirm the settlement bank account belongs to your business.", status:kycComplete ? "completed" : "pending" },
+  ];
+
+  function save() {
+    if (!hasChanges) return;
+    setSavedValues(values);
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 1600);
+  }
+
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-2">
+      <SectionCard title="KYC status" description="Track the checks required to activate payments, payouts, settlements, and higher limits." action={<Badge tone={kycComplete ? "success" : kycStatus === "in_progress" ? "info" : "warning"}>{kycLabel}</Badge>}>
+        <div className="space-y-1 p-3">
+          {verificationSteps.map((step, index) => {
+            const complete = step.status === "completed";
+            const active = step.status === "in_progress";
+            const actionRequired = step.status === "action_required";
+            const statusLabel = complete ? "Done" : active ? "In progress" : actionRequired ? "Action required" : "Pending";
+            return (
+              <div key={step.name} className="flex items-start gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-muted/25">
+                <div className="relative flex shrink-0 flex-col items-center">
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-full ${complete ? "bg-emerald-500/10 text-emerald-500" : active ? "bg-indigo-500/10 text-indigo-500" : actionRequired ? "bg-rose-500/10 text-rose-500" : "bg-muted text-muted-foreground"}`}>
+                    {complete ? <CheckCircle2 size={17}/> : actionRequired ? <ShieldAlert size={16}/> : <Clock size={16}/>}
+                  </span>
+                  {index < verificationSteps.length - 1 && <span className="absolute top-8 h-5 w-px bg-border"/>}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[12px] font-semibold text-foreground">{step.name}</p>
+                    <Badge tone={complete ? "success" : active ? "info" : "warning"}>{statusLabel}</Badge>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{step.description}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {!kycComplete && (
+          <div className="border-t border-border bg-muted/20 p-5">
+            <button type="button" onClick={onOpenKyc} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 text-[12px] font-semibold text-white transition-colors hover:bg-indigo-400">
+              <ShieldCheck size={15}/>Complete business KYC
+            </button>
+            <p className="mt-2 text-center text-[10px] text-muted-foreground">Secure verification opens in the Sumsub business KYC dialog.</p>
+          </div>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Account details" description="Core settings used across payments, payouts, and reports." action={<ActionButton variant="primary" onClick={save} disabled={!hasChanges}>{saved ? <><Check size={13}/>Saved</> : "Save changes"}</ActionButton>}>
+        <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <div><label className={labelClass}>Account name</label><input value={values.name} onChange={event => setValues(current => ({...current,name:event.target.value}))} className={inputClass}/></div>
+          <div><label className={labelClass}>Account ID</label><div className="relative"><input readOnly value="acct_TP01ARDOUR7K2" className={`${inputClass} bg-muted/50 pr-9 font-mono`}/><Copy size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"/></div></div>
+          <div><label className={labelClass}>Country</label><select value={values.country} onChange={event => setValues(current => ({...current,country:event.target.value}))} className={`${inputClass} cursor-pointer`}><option>India</option><option>Singapore</option><option>United Arab Emirates</option><option>United Kingdom</option><option>United States</option></select></div>
+          <div><label className={labelClass}>Time zone</label><select value={values.timezone} onChange={event => setValues(current => ({...current,timezone:event.target.value}))} className={`${inputClass} cursor-pointer`}><option>Asia/Kolkata</option><option>Asia/Singapore</option><option>Asia/Dubai</option><option>Europe/London</option><option>America/New_York</option></select></div>
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
+function BusinessSettings({ onBack, kycStatus, onOpenKyc }: { onBack: () => void; kycStatus: KycStatus; onOpenKyc: () => void }) {
   const [tab, setTab] = useState<BusinessTab>("account");
   const tabs: Array<{ id: BusinessTab; label: string }> = [{ id:"account",label:"Account details" },{ id:"business",label:"Business details" },{ id:"bank",label:"Bank accounts and currencies" },{ id:"tax",label:"Tax details" },{ id:"branding",label:"Branding" }];
   return (
     <DetailShell title="Business" description="Manage the legal, financial, and customer-facing identity of your Treflo Pay account." onBack={onBack}>
       <div className="flex gap-1 overflow-x-auto border-b border-border">{tabs.map(item => <button key={item.id} onClick={() => setTab(item.id)} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold ${tab === item.id ? "border-indigo-500 text-indigo-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{item.label}</button>)}</div>
-      {tab === "account" && <SectionCard title="Account details" description="Core settings used across payments, payouts, and reports." action={<SaveButton/>}><div className="grid gap-4 p-5 md:grid-cols-2"><div><label className={labelClass}>Account name</label><input defaultValue="Ardour Labs · Treflo Pay" className={inputClass}/></div><div><label className={labelClass}>Account ID</label><div className="relative"><input readOnly value="acct_TP01ARDOUR7K2" className={`${inputClass} bg-muted/50 pr-9 font-mono`}/><Copy size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"/></div></div><div><label className={labelClass}>Country</label><select className={`${inputClass} cursor-pointer`} defaultValue="India"><option>India</option></select></div><div><label className={labelClass}>Time zone</label><select className={`${inputClass} cursor-pointer`} defaultValue="Asia/Kolkata"><option>Asia/Kolkata</option></select></div></div></SectionCard>}
+      {tab === "account" && <BusinessAccountDetails kycStatus={kycStatus} onOpenKyc={onOpenKyc}/>}
       {tab === "business" && <SectionCard title="Registered business" description="Legal details used for compliance reviews and tax documents." action={<SaveButton/>}><div className="grid gap-4 p-5 md:grid-cols-2"><div><label className={labelClass}>Legal business name</label><input defaultValue="Ardour Labs Private Limited" className={inputClass}/></div><div><label className={labelClass}>Business type</label><select className={inputClass} defaultValue="Private limited company"><option>Private limited company</option><option>LLP</option><option>Partnership</option></select></div><div><label className={labelClass}>CIN</label><input defaultValue="U72900KA2017PTC103112" className={inputClass}/></div><div><label className={labelClass}>Registered address</label><input defaultValue="Bengaluru, Karnataka, India" className={inputClass}/></div></div></SectionCard>}
       {tab === "bank" && <BankAccounts/>}
       {tab === "tax" && <SectionCard title="Business tax information" description="Used on Treflo Pay invoices and regulatory reports." action={<SaveButton/>}><div className="grid gap-4 p-5 md:grid-cols-2"><div><label className={labelClass}>GSTIN</label><input defaultValue="29AAECA1234F1Z5" className={inputClass}/></div><div><label className={labelClass}>PAN</label><input defaultValue="AAECA1234F" className={inputClass}/></div><div><label className={labelClass}>Tax collection model</label><select className={inputClass}><option>Platform collects and remits</option><option>Merchant is responsible</option></select></div></div></SectionCard>}
@@ -478,15 +640,16 @@ function ProductSettings({ type, onBack }: { type: "payments" | "tax" | "connect
   );
 }
 
-export function SettingsPage({ initialView = "overview", navigationKey = 0 }: { initialView?: SettingsView; navigationKey?: number }) {
+export function SettingsPage({ initialView = "overview", navigationKey = 0, kycStatus = "pending", onOpenKyc = () => {}, isDark = false, onToggleTheme = () => {} }: { initialView?: SettingsView; navigationKey?: number; kycStatus?: KycStatus; onOpenKyc?: () => void; isDark?: boolean; onToggleTheme?: () => void }) {
   const [view, setView] = useState<SettingsView>(initialView);
   useEffect(() => setView(initialView), [initialView, navigationKey]);
-  if (view === "overview") return <SettingsOverview onOpen={setView}/>;
+  if (view === "overview") return <SettingsOverview onOpen={setView} isDark={isDark} onToggleTheme={onToggleTheme}/>;
   const onBack = () => setView("overview");
   if (view === "personal") return <PersonalDetails onBack={onBack}/>;
   if (view === "communications") return <CommunicationPreferences onBack={onBack}/>;
+  if (view === "regional") return <RegionalSettings onBack={onBack}/>;
   if (view === "developers") return <DeveloperSettings onBack={onBack}/>;
-  if (view === "business") return <BusinessSettings onBack={onBack}/>;
+  if (view === "business") return <BusinessSettings onBack={onBack} kycStatus={kycStatus} onOpenKyc={onOpenKyc}/>;
   if (view === "team") return <TeamSecurity onBack={onBack}/>;
   if (view === "billing") return <BillingPlans onBack={onBack}/>;
   if (view === "profile") return <OrganisationProfile onBack={onBack}/>;

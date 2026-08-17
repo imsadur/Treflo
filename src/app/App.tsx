@@ -7,7 +7,7 @@ import {
   LayoutDashboard, CreditCard, ArrowLeftRight, Users, Link,
   QrCode, RotateCcw, Layers, ArrowDownCircle, FileText,
   BarChart2, Code2, UserPlus, Settings, ChevronDown, Search,
-  Plus, Bell, HelpCircle, Moon, Sun, Wallet, TrendingUp,
+  Plus, Bell, HelpCircle, Wallet, TrendingUp,
   CheckCircle2, Clock, ShieldCheck, ArrowUpRight, ArrowDownRight,
   MoreHorizontal, LogOut, ChevronRight, IndianRupee, BarChart3,
   MessageSquare, SlidersHorizontal, Download, Filter,
@@ -23,8 +23,19 @@ import {
 } from "lucide-react";
 import trefloPayDarkLogo from "../../trefloPayLogo.svg";
 import trefloPayLightLogo from "../../trefloPayLogo_LM.svg";
+import trefloIcon from "../assets/treflo_icon.svg";
 import { SettingsPage as SettingsExperiencePage, type SettingsView } from "./settings/SettingsPage";
 import { OnOffRampPage } from "./onramp/OnOffRampPage";
+import {
+  type KycStatus,
+  type OnboardingState,
+  DEFAULT_ONBOARDING_STATE,
+  ONBOARDING_STORAGE_KEY,
+  normalizeKycStatus,
+  readOnboardingState,
+  updateStoredOnboardingState,
+  writeOnboardingState,
+} from "./auth/onboardingState";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THEME CONTEXT
@@ -32,6 +43,7 @@ import { OnOffRampPage } from "./onramp/OnOffRampPage";
 
 const ThemeCtx = createContext({ isDark: true });
 const useTheme = () => useContext(ThemeCtx);
+const THEME_STORAGE_KEY = "treflopay_theme";
 
 const LIGHT_VARS: Record<string, string> = {
   "--background":            "#F7F8FA",
@@ -1028,7 +1040,23 @@ function LegacyWalletPage() {
   );
 }
 
-function DashboardPage({ onViewAllTransactions }: { onViewAllTransactions: (tab: DashboardTransactionTab) => void }) {
+function DashboardPage({ onViewAllTransactions, isInitialAccount = false, kycStatus = "pending", onCompleteKyc }: { onViewAllTransactions: (tab: DashboardTransactionTab) => void; isInitialAccount?: boolean; kycStatus?: KycStatus; onCompleteKyc?: () => void }) {
+  if (isInitialAccount) {
+    const showKycNudge = kycStatus !== "completed";
+    return (
+      <div className="flex-1 overflow-y-auto bg-background px-5 py-7 sm:px-8">
+        <div className="mx-auto max-w-[1180px] space-y-6">
+          <div><h2 className="text-[22px] font-bold text-foreground">Welcome to Treflo Pay</h2><p className="mt-1 text-[12px] text-muted-foreground">Your workspace is ready. Start by completing account setup.</p></div>
+          {showKycNudge && <div className={`flex flex-col gap-5 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between ${kycStatus === "failed" ? "border-rose-500/25 bg-rose-500/5" : "border-amber-500/25 bg-amber-500/5"}`}>
+            <div className="flex items-start gap-3"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${kycStatus === "failed" ? "bg-rose-500/10 text-rose-500" : "bg-amber-500/10 text-amber-500"}`}><ShieldCheck size={18}/></span><div><h3 className="text-[15px] font-bold text-foreground">Complete your KYC verification</h3><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Complete your KYC verification to finish setting up your business account.</p>{kycStatus !== "pending" && <span className="mt-2 inline-flex rounded-lg bg-background/80 px-2 py-1 text-[10px] font-semibold capitalize text-muted-foreground">{kycStatus.replace("_", " ")}</span>}</div></div>
+            <button type="button" onClick={onCompleteKyc} className="h-10 shrink-0 rounded-xl bg-indigo-500 px-5 text-[12px] font-bold text-white hover:bg-indigo-400">Complete KYC</button>
+          </div>}
+          <div className="grid gap-4 sm:grid-cols-3">{[["Total collections","₹0"],["Available balance","₹0"],["Transactions","0"]].map(([label,value]) => <div key={label} className="rounded-2xl border border-border bg-card p-5"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-2 text-[24px] font-bold text-foreground">{value}</p><p className="mt-1 text-[10px] text-muted-foreground">No activity yet</p></div>)}</div>
+          <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 text-center"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Activity size={18}/></span><h3 className="mt-4 text-[14px] font-bold text-foreground">Your dashboard is ready</h3><p className="mt-1 max-w-sm text-[11px] leading-5 text-muted-foreground">Payment, payout, settlement, and wallet activity will appear here after your first transaction.</p></div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-background">
       <div className="flex-1 overflow-y-auto px-8 py-7 space-y-7" style={{ scrollbarWidth: "thin" }}>
@@ -3935,12 +3963,29 @@ function HelpSupportPage() {
   );
 }
 
-function Sidebar({ active, setActive, onLogout, toggleDark }: { active: PageId; setActive: (p: PageId) => void; onLogout?: () => void; toggleDark?: () => void }) {
+const TREFLO_ACCOUNTS = [
+  { id:"saad", name:"Saad Rahman", email:"rahmansaad@gmail.com", initials:"SR", workspace:"Ardour Labs", colour:"from-violet-500 via-indigo-500 to-blue-600" },
+  { id:"aisha", name:"Aisha Nair", email:"aisha@novacommerce.com", initials:"AN", workspace:"Nova Commerce", colour:"from-fuchsia-500 to-violet-600" },
+  { id:"vikram", name:"Vikram Shah", email:"vikram@vertexpay.io", initials:"VS", workspace:"Vertex Pay", colour:"from-cyan-500 to-blue-600" },
+];
+
+function Sidebar({ active, setActive, onLogout, onAddAccount }: { active: PageId; setActive: (p: PageId) => void; onLogout?: () => void; onAddAccount?: () => void }) {
   const { isDark } = useTheme();
   const [acctOpen, setAcctOpen] = useState(false);
+  const [switchAccountOpen, setSwitchAccountOpen] = useState(false);
+  const [activeAccountId, setActiveAccountId] = useState(() => localStorage.getItem("treflopay_active_account") || "saad");
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("treflopay_sidebar_collapsed") === "1");
   const paymentPageIds: PageId[] = ["payments", "payment-links", "refunds", "settlements", "qr-payments"];
   const [paymentsOpen, setPaymentsOpen] = useState(() => paymentPageIds.includes(active));
+  const activeAccount = TREFLO_ACCOUNTS.find(account => account.id === activeAccountId) || TREFLO_ACCOUNTS[0];
+
+  function switchAccount(accountId: string) {
+    localStorage.setItem("treflopay_active_account", accountId);
+    setActiveAccountId(accountId);
+    setSwitchAccountOpen(false);
+    setAcctOpen(false);
+    setActive("dashboard");
+  }
 
   useEffect(() => {
     if (paymentPageIds.includes(active)) setPaymentsOpen(true);
@@ -3967,9 +4012,9 @@ function Sidebar({ active, setActive, onLogout, toggleDark }: { active: PageId; 
 
   return (
     <aside className={`relative hidden h-full flex-shrink-0 flex-col border-r border-border transition-[width] duration-300 ease-out md:flex ${collapsed ? "w-[76px]" : "w-[280px]"}`} style={{backgroundColor:"var(--sidebar)"}}>
-      <div className={`flex h-[72px] flex-shrink-0 items-center justify-between border-b border-border transition-all ${collapsed ? "gap-1 px-2" : "px-5"}`}>
+      <div className={`flex h-[72px] flex-shrink-0 items-center justify-between border-b border-border transition-all ${collapsed ? "gap-1 px-1" : "px-5"}`}>
         {collapsed ? (
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-[12px] font-bold text-white shadow-sm">T</div>
+          <img src={trefloIcon} width={32} height={32} alt="Treflo Pay" className="h-8 w-8 flex-shrink-0"/>
         ) : (
           <img src={isDark ? trefloPayDarkLogo : trefloPayLightLogo} width={72} height={38} alt="Treflo Pay"/>
         )}
@@ -4062,12 +4107,12 @@ function Sidebar({ active, setActive, onLogout, toggleDark }: { active: PageId; 
           aria-label={collapsed ? "Account menu" : undefined}
           className={`flex w-full items-center rounded-xl transition-colors ${collapsed ? "justify-center p-2" : "gap-3 px-3 py-2.5"} ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"} ${acctOpen?(isDark?"bg-white/[0.04]":"bg-black/[0.04]"):""}`}
         >
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 via-indigo-500 to-blue-600 flex items-center justify-center text-[12px] font-bold text-white flex-shrink-0">AL</div>
+          <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${activeAccount.colour} text-[11px] font-bold text-white`}>{activeAccount.initials}</div>
           {!collapsed && <div className="flex-1 min-w-0 text-left">
-            <p className="text-[13px] font-semibold text-foreground truncate leading-tight">Ardour Labs</p>
+            <p className="text-[13px] font-semibold text-foreground truncate leading-tight">{activeAccount.name}</p>
             <div className="flex items-center gap-1 mt-0.5">
               <BadgeCheck size={11} className="text-emerald-500 flex-shrink-0"/>
-              <p className="text-[10px] text-muted-foreground truncate">Pro Merchant</p>
+              <p className="text-[10px] text-muted-foreground truncate">{activeAccount.email}</p>
             </div>
           </div>}
           {!collapsed && <ChevronDown size={13} className={`text-muted-foreground flex-shrink-0 transition-transform ${acctOpen?"rotate-180":""}`}/>}
@@ -4077,25 +4122,8 @@ function Sidebar({ active, setActive, onLogout, toggleDark }: { active: PageId; 
           <>
             <div className="fixed inset-0 z-10" onClick={() => setAcctOpen(false)}/>
             <div className={`absolute bottom-full z-20 mb-2 overflow-hidden rounded-2xl border border-border bg-card py-1 shadow-2xl ${collapsed ? "left-full ml-2 w-[250px]" : "left-3 right-3"}`} style={{boxShadow:"0 -8px 32px rgba(0,0,0,0.2)"}}>
-              {/* Theme toggle row */}
-              <div className={`flex items-center justify-between px-4 py-2.5 mx-1 rounded-xl ${isDark?"hover:bg-white/[0.05]":"hover:bg-black/[0.04]"} transition-colors`}>
-                <div className="flex items-center gap-3">
-                  {isDark ? <Moon size={14} className="text-muted-foreground"/> : <Sun size={14} className="text-muted-foreground"/>}
-                  <span className="text-[13px] text-foreground">Theme</span>
-                </div>
-                <button
-                  onClick={() => toggleDark?.()}
-                  className="relative w-11 h-6 rounded-full transition-colors flex-shrink-0"
-                  style={{ background: isDark ? "linear-gradient(135deg,#6366F1,#8B5CF6)" : "#e5e7eb" }}
-                >
-                  <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${isDark ? "translate-x-5" : "translate-x-0.5"}`}/>
-                </button>
-              </div>
-              <div className="mx-3 my-1 h-px bg-border"/>
               {[
-                { label: "Profile",        Icon: CircleUserRound, action: () => { setAcctOpen(false); },                     danger: false },
-                { label: "Settings",       Icon: Settings,        action: () => { setAcctOpen(false); setActive("settings"); }, danger: false },
-                { label: "Switch Account", Icon: RefreshCw,       action: () => { setAcctOpen(false); },                     danger: false },
+                { label: "Switch Account", Icon: RefreshCw,       action: () => { setAcctOpen(false); setSwitchAccountOpen(true); }, danger: false },
                 { label: "Logout",         Icon: LogOut,          action: () => { setAcctOpen(false); onLogout?.(); },       danger: true  },
               ].map(({ label, Icon, action, danger }) => (
                 <button
@@ -4110,6 +4138,8 @@ function Sidebar({ active, setActive, onLogout, toggleDark }: { active: PageId; 
             </div>
           </>
         )}
+
+        {switchAccountOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="switch-account-title"><div className="w-full max-w-[430px] overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"><div className="flex items-start justify-between border-b border-border px-5 py-4"><div><h2 id="switch-account-title" className="text-[17px] font-semibold text-foreground">Switch account</h2><p className="mt-1 text-[11px] text-muted-foreground">Choose an account to continue in Treflo Pay.</p></div><button type="button" onClick={() => setSwitchAccountOpen(false)} aria-label="Close account switcher" className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"><X size={17}/></button></div><div className="p-2">{TREFLO_ACCOUNTS.map(account => { const selected = account.id === activeAccountId; return <button key={account.id} type="button" onClick={() => switchAccount(account.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors ${selected ? "bg-indigo-500/10" : "hover:bg-muted"}`}><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${account.colour} text-[12px] font-bold text-white`}>{account.initials}</span><span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-foreground">{account.name}</span><span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{account.email}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{account.workspace}</span></span>{selected && <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500 text-white"><Check size={13} strokeWidth={3}/></span>}</button>; })}</div><div className="border-t border-border p-2"><button type="button" onClick={() => { setSwitchAccountOpen(false); onAddAccount?.(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] font-semibold text-foreground hover:bg-muted"><span className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-muted"><UserPlus size={17} className="text-muted-foreground"/></span>Add another account</button></div></div></div>}
       </div>
     </aside>
   );
@@ -4153,6 +4183,7 @@ const GLOBAL_SEARCH_ITEMS: GlobalSearchItem[] = [
   { label:"Settings overview", description:"Browse every account and product setting", keywords:"configure preferences account", group:"Settings", page:"settings", Icon:Settings, settingsView:"overview" },
   { label:"Personal details", description:"Identity, sign-in methods, language, and sessions", keywords:"name email phone password passkey", group:"Settings", page:"settings", Icon:CircleUserRound, settingsView:"personal" },
   { label:"Communication preferences", description:"Email, SMS, push, and product notifications", keywords:"notification alert digest", group:"Settings", page:"settings", Icon:Bell, settingsView:"communications" },
+  { label:"Country and currency", description:"Account country, regional formats, and default display currency", keywords:"country region locale currency money inr usd", group:"Settings", page:"settings", Icon:Globe, settingsView:"regional" },
   { label:"Developer settings", description:"API environment, keys, and webhook defaults", keywords:"api webhook key event", group:"Settings", page:"settings", Icon:Code2, settingsView:"developers" },
   { label:"Business settings", description:"Account identity, bank accounts, currencies, and branding", keywords:"business settlement bank currency brand", group:"Settings", page:"settings", Icon:Building2, settingsView:"business" },
   { label:"Team and security", description:"Members, roles, access requests, and security history", keywords:"member role invite permission", group:"Settings", page:"settings", Icon:Users, settingsView:"team" },
@@ -4172,17 +4203,44 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("treflopay_recent_searches") || "[]").slice(0, 4); }
+    catch { return []; }
+  });
   const searchInputRef = useRef<HTMLInputElement>(null);
   const normalizedSearch = searchQuery.trim().toLowerCase();
-  const searchResults = GLOBAL_SEARCH_ITEMS.filter(item => !normalizedSearch || `${item.label} ${item.description} ${item.keywords} ${item.group}`.toLowerCase().includes(normalizedSearch)).slice(0, normalizedSearch ? 10 : 7);
+  const rankedSearchResults = normalizedSearch
+    ? GLOBAL_SEARCH_ITEMS
+        .map(item => {
+          const label = item.label.toLowerCase();
+          const haystack = `${item.label} ${item.description} ${item.keywords} ${item.group}`.toLowerCase();
+          const score = label === normalizedSearch ? 4 : label.startsWith(normalizedSearch) ? 3 : label.includes(normalizedSearch) ? 2 : haystack.includes(normalizedSearch) ? 1 : 0;
+          return { item, score };
+        })
+        .filter(result => result.score > 0)
+        .sort((a, b) => b.score - a.score || a.item.label.localeCompare(b.item.label))
+        .map(result => result.item)
+    : [];
+  const recentResults = recentSearches.map(label => GLOBAL_SEARCH_ITEMS.find(item => item.label === label)).filter((item): item is GlobalSearchItem => Boolean(item));
+  const quickResults = [...recentResults, ...GLOBAL_SEARCH_ITEMS.filter(item => !recentSearches.includes(item.label))].slice(0, 7);
+  const searchResults = normalizedSearch ? rankedSearchResults.slice(0, 10) : quickResults;
 
   function openSearchResult(item: GlobalSearchItem) {
+    const nextRecent = [item.label, ...recentSearches.filter(label => label !== item.label)].slice(0, 4);
+    setRecentSearches(nextRecent);
+    localStorage.setItem("treflopay_recent_searches", JSON.stringify(nextRecent));
     if (item.settingsView) openSettingsView(item.settingsView);
     else setActivePage(item.page);
     setSearchQuery("");
     setSearchOpen(false);
+    setActiveSearchIndex(0);
     searchInputRef.current?.blur();
   }
+
+  useEffect(() => {
+    setActiveSearchIndex(0);
+  }, [normalizedSearch, searchOpen]);
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -4216,41 +4274,57 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
       <button type="button" onClick={() => setMobileNavOpen(open => !open)} aria-label="Open navigation" className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground md:hidden">
         <PanelRightOpen size={16}/>
       </button>
-      <div className="relative z-30 hidden w-full max-w-[360px] sm:block">
-        <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"/>
+      <div className="relative z-30 hidden w-full max-w-[430px] sm:block">
+        <Search size={15} className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${searchOpen ? "text-indigo-500" : "text-muted-foreground"}`}/>
         <input
           ref={searchInputRef}
           value={searchQuery}
           onChange={event => { setSearchQuery(event.target.value); setSearchOpen(true); }}
           onFocus={() => setSearchOpen(true)}
           onKeyDown={event => {
-            if (event.key === "Enter" && searchResults[0]) { event.preventDefault(); openSearchResult(searchResults[0]); }
+            if (event.key === "ArrowDown") { event.preventDefault(); setActiveSearchIndex(index => Math.min(index + 1, searchResults.length - 1)); }
+            if (event.key === "ArrowUp") { event.preventDefault(); setActiveSearchIndex(index => Math.max(index - 1, 0)); }
+            if (event.key === "Enter" && searchResults[activeSearchIndex]) { event.preventDefault(); openSearchResult(searchResults[activeSearchIndex]); }
             if (event.key === "Escape") { setSearchOpen(false); setSearchQuery(""); event.currentTarget.blur(); }
           }}
-          placeholder="Search pages and settings…"
+          placeholder="Search Treflo Pay…"
           aria-label="Global search"
           aria-expanded={searchOpen}
-          className={`w-full rounded-xl border bg-white py-2 pl-10 pr-14 text-[13px] text-gray-900 outline-none transition-colors placeholder:text-gray-500 ${searchOpen ? "border-gray-900" : "border-gray-300"} focus:border-gray-900`}
+          aria-controls="global-search-results"
+          aria-activedescendant={searchOpen && searchResults[activeSearchIndex] ? `global-search-result-${activeSearchIndex}` : undefined}
+          role="combobox"
+          autoComplete="off"
+          className={`h-10 w-full rounded-xl border bg-card py-2 pl-10 text-[13px] text-foreground outline-none transition-all placeholder:text-muted-foreground ${searchQuery ? "pr-10" : "pr-16"} ${searchOpen ? "border-foreground/60 shadow-sm" : "border-input hover:border-foreground/30"} focus:border-foreground/60`}
         />
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 font-mono text-[10px] text-gray-500">⌘K</span>
+        {searchQuery ? (
+          <button type="button" onClick={() => { setSearchQuery(""); setActiveSearchIndex(0); searchInputRef.current?.focus(); }} aria-label="Clear search" className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X size={13}/></button>
+        ) : (
+          <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">⌘ K</kbd>
+        )}
         {searchOpen && (
           <>
             <button type="button" aria-label="Close global search" className="fixed inset-0 z-[-1] cursor-default" onClick={() => setSearchOpen(false)}/>
-            <div className="absolute left-0 right-0 top-full mt-2 max-h-[440px] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl" style={{ boxShadow:"0 18px 55px rgba(0,0,0,0.2)" }}>
-              <div className="flex items-center justify-between px-2 pb-2 pt-1">
-                <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{normalizedSearch ? `${searchResults.length} results` : "Quick navigation"}</p>
-                <p className="text-[9px] text-muted-foreground">Enter to open first result</p>
+            <div id="global-search-results" role="listbox" className="absolute left-0 right-0 top-full mt-2 max-h-[480px] overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" style={{ boxShadow:isDark ? "0 22px 70px rgba(0,0,0,0.48)" : "0 22px 60px rgba(15,23,42,0.16)" }}>
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <div>
+                  <p className="text-[10px] font-semibold text-foreground">{normalizedSearch ? `${rankedSearchResults.length} result${rankedSearchResults.length === 1 ? "" : "s"}` : recentResults.length ? "Recent and suggested" : "Quick navigation"}</p>
+                  <p className="mt-0.5 text-[9px] text-muted-foreground">{normalizedSearch ? `Search results for “${searchQuery.trim()}”` : "Jump to any page, feature, or setting"}</p>
+                </div>
+                {recentResults.length > 0 && !normalizedSearch && <button type="button" onClick={() => { setRecentSearches([]); localStorage.removeItem("treflopay_recent_searches"); }} className="text-[10px] font-medium text-muted-foreground transition-colors hover:text-indigo-500">Clear recent</button>}
               </div>
-              {searchResults.length ? searchResults.map(item => (
-                <button key={`${item.group}-${item.label}`} type="button" onClick={() => openSearchResult(item)} className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-500"><item.Icon size={14}/></span>
-                  <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold text-foreground">{item.label}</span><span className="block truncate text-[10px] text-muted-foreground">{item.description}</span></span>
-                  <span className="text-[9px] font-semibold text-muted-foreground">{item.group}</span>
-                  <ChevronRight size={13} className="text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"/>
+              <div className="max-h-[376px] overflow-y-auto p-2" style={{scrollbarWidth:"thin"}}>
+              {searchResults.length ? searchResults.map((item, index) => (
+                <button id={`global-search-result-${index}`} role="option" aria-selected={activeSearchIndex === index} key={`${item.group}-${item.label}`} type="button" onMouseEnter={() => setActiveSearchIndex(index)} onClick={() => openSearchResult(item)} className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${activeSearchIndex === index ? "bg-indigo-500/10" : "hover:bg-muted"}`}>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${activeSearchIndex === index ? "bg-indigo-500 text-white" : "bg-indigo-500/10 text-indigo-500"}`}><item.Icon size={15}/></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold text-foreground">{item.label}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{item.description}</span></span>
+                  <span className="rounded-md bg-muted px-1.5 py-1 text-[9px] font-medium text-muted-foreground">{item.group}</span>
+                  <ChevronRight size={13} className={`text-muted-foreground transition-all ${activeSearchIndex === index ? "translate-x-0.5 opacity-100" : "opacity-0 group-hover:translate-x-0.5 group-hover:opacity-100"}`}/>
                 </button>
               )) : (
-                <div className="px-4 py-10 text-center"><Search size={18} className="mx-auto text-muted-foreground"/><p className="mt-2 text-[12px] font-semibold text-foreground">No results found</p><p className="mt-1 text-[10px] text-muted-foreground">Try a page, feature, task, or setting name.</p></div>
+                <div className="px-4 py-10 text-center"><span className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-muted"><Search size={17} className="text-muted-foreground"/></span><p className="mt-3 text-[12px] font-semibold text-foreground">No results for “{searchQuery.trim()}”</p><p className="mt-1 text-[10px] text-muted-foreground">Try a page, feature, transaction type, or setting.</p></div>
               )}
+              </div>
+              <div className="flex items-center gap-4 border-t border-border bg-muted/25 px-4 py-2.5 text-[9px] text-muted-foreground"><span className="flex items-center gap-1"><kbd className="rounded border border-border bg-card px-1 py-0.5">↑</kbd><kbd className="rounded border border-border bg-card px-1 py-0.5">↓</kbd>Navigate</span><span className="flex items-center gap-1"><kbd className="rounded border border-border bg-card px-1 py-0.5">Enter</kbd>Open</span><span className="ml-auto flex items-center gap-1"><kbd className="rounded border border-border bg-card px-1 py-0.5">Esc</kbd>Close</span></div>
             </div>
           </>
         )}
@@ -4405,7 +4479,9 @@ const AUTH_TESTIMONIALS = [
   },
 ];
 
-function AuthBrand() {
+type AuthTimelineStatus = "done" | "in_progress" | "pending";
+
+function AuthBrand({ onboardingTimeline }: { onboardingTimeline?: { label: string; status: AuthTimelineStatus }[] }) {
   const [activeTestimonial, setActiveTestimonial] = useState(0);
 
   useEffect(() => {
@@ -4416,12 +4492,12 @@ function AuthBrand() {
   }, []);
 
   return (
-    <div className="hidden lg:flex w-[480px] flex-shrink-0 flex-col justify-between h-full p-7 relative overflow-hidden" style={{ background: "linear-gradient(145deg, #1e1b4b 0%, #312e81 40%, #4c1d95 100%)" }}>
+    <div className="auth-brand-panel hidden lg:flex w-[480px] flex-shrink-0 flex-col justify-between h-full p-7 relative overflow-hidden">
       {/* Background orbs */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div style={{ position:"absolute", width:400, height:400, borderRadius:"50%", top:-100, right:-100, background:"radial-gradient(circle, rgba(139,92,246,0.3) 0%, transparent 70%)" }}/>
-        <div style={{ position:"absolute", width:300, height:300, borderRadius:"50%", bottom:-80, left:-60, background:"radial-gradient(circle, rgba(99,102,241,0.25) 0%, transparent 70%)" }}/>
-        <div style={{ position:"absolute", width:200, height:200, borderRadius:"50%", top:"45%", left:"30%", background:"radial-gradient(circle, rgba(168,85,247,0.15) 0%, transparent 70%)" }}/>
+        <div className="auth-gradient-orb auth-gradient-orb-one"/>
+        <div className="auth-gradient-orb auth-gradient-orb-two"/>
+        <div className="auth-gradient-orb auth-gradient-orb-three"/>
       </div>
 
       {/* AuthLogo */}
@@ -4433,13 +4509,33 @@ function AuthBrand() {
         <div className="relative space-y-8">
           <div>
             <h2 className="text-white text-[32px] font-bold leading-tight mb-3" style={{ fontFamily:"'Geist',sans-serif" }}>
-              Simplifying Modern Business Payments
+              {onboardingTimeline ? "Complete your business account in few clicks" : "Simplifying Modern Business Payments"}
             </h2>
             <p className="text-indigo-200 text-[14px] leading-relaxed max-w-sm">
-              Accept fiat and crypto payments, automate payouts, and manage your global payment operations from one secure, scalable platform.
+              {onboardingTimeline
+                ? "A secure, guided setup designed to get your business ready to accept and move money."
+                : "Accept fiat and crypto payments, automate payouts, and manage your global payment operations from one secure, scalable platform."}
             </p>
           </div>
 
+        {onboardingTimeline ? (
+          <div className="max-w-sm py-1">
+            {onboardingTimeline.map((item, index) => {
+              const done = item.status === "done";
+              const active = item.status === "in_progress";
+              return (
+                <div key={item.label} className="relative flex min-h-[64px] items-start gap-4 last:min-h-0">
+                  {index < onboardingTimeline.length - 1 && <span className={`absolute left-[13px] top-7 h-[37px] w-px ${done ? "bg-emerald-300" : "bg-white/25"}`}/>}
+                  <span className={`relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${done ? "border-emerald-300 bg-emerald-400 text-emerald-950" : active ? "border-white bg-white text-indigo-700 ring-4 ring-white/10" : "border-white/35 bg-white/5 text-white/55"}`}>
+                    {done ? <Check size={14} strokeWidth={3}/> : active ? <Clock size={13}/> : <span className="h-1.5 w-1.5 rounded-full bg-current"/>}
+                  </span>
+                  <p className={`pt-1 text-[13px] font-semibold ${done || active ? "text-white" : "text-indigo-200"}`}>{item.label}</p>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <>
         {/* Stat pills */}
         <div className="flex flex-wrap gap-3">
           {[["₹500 Cr+","Monthly GMV"],["2,000+","Companies"],["99.9%","Uptime"],["98.8%","Success rate"]].map(([v,l]) => (
@@ -4488,6 +4584,8 @@ function AuthBrand() {
             })}
           </div>
         </div>
+          </>
+        )}
       </div>
 
       {/* Footer */}
@@ -4606,9 +4704,9 @@ function LoginPage({ onLogin, onSignup, onForgot }: { onLogin: () => void; onSig
   const floatingLabelCls = "pointer-events-none absolute left-4 top-[7px] text-[11px] font-normal text-gray-500 transition-all duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[14px] peer-focus:top-[7px] peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-gray-700";
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white">
+    <div className="flex h-screen overflow-hidden bg-background">
       <AuthBrand />
-      <div className="relative flex-1 flex flex-col items-center justify-center px-8 py-10 overflow-y-auto">
+      <div className="auth-form-panel relative flex-1 flex flex-col items-center justify-center px-8 py-10 overflow-y-auto">
         <div className="w-full max-w-[420px]">
           {/* Mobile logo */}
           <div className="flex lg:hidden items-center gap-2 mb-8">
@@ -4696,9 +4794,9 @@ function ForgotPasswordPage({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white">
+    <div className="flex h-screen overflow-hidden bg-background">
       <AuthBrand />
-      <div className="flex-1 flex flex-col items-center justify-center px-8">
+      <div className="auth-form-panel flex-1 flex flex-col items-center justify-center px-8">
         <div className="w-full max-w-[360px]">
           <button onClick={onBack} className="flex items-center gap-1.5 text-[12px] text-gray-500 hover:text-gray-700 mb-8 transition-colors">
             <ChevronRight size={13} className="rotate-180"/> Back to sign in
@@ -4980,211 +5078,332 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
   );
 }
 
-function SignupFlowPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: () => void }) {
-  const [step, setStep] = useState(1);
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showSignupPassword, setShowSignupPassword] = useState(false);
-  const [mobile, setMobile] = useState("");
-  const [emailVerified, setEmailVerified] = useState(false);
-  const [mobileVerified, setMobileVerified] = useState(false);
-  const [otpTarget, setOtpTarget] = useState<"email" | "mobile" | null>(null);
-  const [otp, setOtp] = useState("");
-  const [businessName, setBusinessName] = useState("");
-  const [businessCategory, setBusinessCategory] = useState("");
-  const [industry, setIndustry] = useState("");
-  const [gstin, setGstin] = useState("");
-  const [accountHolder, setAccountHolder] = useState("");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [ifsc, setIfsc] = useState("");
-  const [kycDocument, setKycDocument] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
+type SignupOnboardingProps = {
+  onLogin: () => void;
+  onComplete: (kycStatus: KycStatus) => void;
+};
 
-  const inputCls = "h-[54px] w-full rounded-xl border border-[#8f949b] bg-white px-4 text-[14px] text-gray-900 placeholder:text-gray-500 outline-none transition-colors duration-200 focus:border-gray-900";
-  const floatingInputCls = inputCls + " peer pb-1 pt-[18px] placeholder:text-transparent";
-  const floatingLabelCls = "pointer-events-none absolute left-4 top-[7px] text-[11px] font-normal text-gray-500 transition-all duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[14px] peer-focus:top-[7px] peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-gray-700";
-  const labelCls = "block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1.5";
-  const primaryCls = "h-[54px] w-full rounded-xl text-[15px] font-bold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none";
-  const steps = ["Account", "Business", "Settlement bank", "KYC"];
-  const detectedBank = ifsc.startsWith("HDFC") ? "HDFC Bank" : ifsc.startsWith("ICIC") ? "ICICI Bank" : ifsc.startsWith("SBIN") ? "State Bank of India" : ifsc.length >= 4 ? "Bank will be detected automatically" : "";
-  const passwordRequirements = [
-    { label: "Lowercase character", valid: /[a-z]/.test(password) },
-    { label: "Uppercase character", valid: /[A-Z]/.test(password) },
-    { label: "Number", valid: /\d/.test(password) },
-    { label: "14 characters minimum", valid: password.length >= 14 },
-  ];
-  const passwordIsStrong = passwordRequirements.every(requirement => requirement.valid);
+const PHONE_COUNTRIES = [
+  { iso:"IN", flag:"🇮🇳", dial:"+91", digits:10, placeholder:"98765 43210", name:"India" },
+  { iso:"US", flag:"🇺🇸", dial:"+1", digits:10, placeholder:"202 555 0123", name:"United States" },
+  { iso:"GB", flag:"🇬🇧", dial:"+44", digits:10, placeholder:"7700 900123", name:"United Kingdom" },
+  { iso:"AE", flag:"🇦🇪", dial:"+971", digits:9, placeholder:"50 123 4567", name:"United Arab Emirates" },
+  { iso:"SG", flag:"🇸🇬", dial:"+65", digits:8, placeholder:"8123 4567", name:"Singapore" },
+];
 
-  function openOtp(target: "email" | "mobile") { setOtp(""); setOtpTarget(target); }
-  function updateOtp(index: number, value: string) {
-    const digit = value.replace(/\D/g, "").slice(-1);
-    const digits = otp.padEnd(6, " ").split("");
-    digits[index] = digit || " ";
-    setOtp(digits.join("").replace(/\s/g, ""));
-    if (digit && index < 5) document.getElementById(`otp-${index + 1}`)?.focus();
+function InlineOtpPanel({ idPrefix, digits, onDigitsChange, onVerify, onResend, verifying, resending, resendIn, expiresIn, error }: {
+  idPrefix: string;
+  digits: string[];
+  onDigitsChange: (digits: string[]) => void;
+  onVerify: () => void;
+  onResend: () => void;
+  verifying: boolean;
+  resending: boolean;
+  resendIn: number;
+  expiresIn: number;
+  error: string;
+}) {
+  function updateDigit(index: number, rawValue: string) {
+    const nextDigit = rawValue.replace(/\D/g, "").slice(-1);
+    const next = [...digits];
+    next[index] = nextDigit;
+    onDigitsChange(next);
+    if (nextDigit && index < 5) document.getElementById(`${idPrefix}-${index + 1}`)?.focus();
   }
-  function verifyOtp() {
-    if (otp.length !== 6 || !otpTarget) return;
-    if (otpTarget === "email") setEmailVerified(true);
-    else setMobileVerified(true);
-    setOtpTarget(null);
+
+  function handleKeyDown(index: number, event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Backspace" && !digits[index] && index > 0) document.getElementById(`${idPrefix}-${index - 1}`)?.focus();
+    if (event.key === "ArrowLeft" && index > 0) document.getElementById(`${idPrefix}-${index - 1}`)?.focus();
+    if (event.key === "ArrowRight" && index < 5) document.getElementById(`${idPrefix}-${index + 1}`)?.focus();
   }
-  function completeSignup() {
-    setLoading(true);
-    setTimeout(() => { setLoading(false); onComplete(); }, 900);
+
+  function handlePaste(event: React.ClipboardEvent<HTMLInputElement>) {
+    const pasted = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!pasted) return;
+    event.preventDefault();
+    onDigitsChange(Array.from({ length: 6 }, (_, index) => pasted[index] || ""));
+    document.getElementById(`${idPrefix}-${Math.min(pasted.length, 6) - 1}`)?.focus();
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white">
-      <AuthBrand />
-      <div className="relative flex flex-1 flex-col overflow-y-auto">
-        <header className="flex items-center justify-between border-b border-gray-100 px-8 py-5">
-          <div className="flex items-center gap-2">
-            {steps.map((label, index) => {
-              const number = index + 1;
-              const done = number < step;
-              const active = number === step;
-              return <div key={label} className="flex items-center gap-2">
-                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${done ? "bg-emerald-500 text-white" : active ? "bg-indigo-600 text-white" : "bg-gray-100 text-gray-400"}`}>{done ? <CheckCircle2 size={14}/> : number}</div>
-                <span className={`text-[12px] font-medium ${active ? "text-gray-900" : "text-gray-400"}`}>{label}</span>
-                {index < steps.length - 1 && <div className={`mx-1 h-px w-7 ${done ? "bg-emerald-400" : "bg-gray-200"}`}/>}
-              </div>;
-            })}
-          </div>
-          <p className="text-[12px] text-gray-500">Already have an account? <button onClick={onLogin} className="font-semibold text-indigo-600 hover:text-indigo-700">Sign in</button></p>
-        </header>
+    <div className="space-y-4">
+      <p className="text-[12px] text-gray-500">{expiresIn > 0 ? `Code expires in ${Math.floor(expiresIn / 60)}:${String(expiresIn % 60).padStart(2, "0")}` : <span className="font-medium text-rose-600">Code expired. Request a new OTP.</span>}</p>
+      <div className="flex justify-between gap-2" role="group" aria-label="Six digit verification code">
+        {digits.map((digit, index) => (
+          <input key={index} id={`${idPrefix}-${index}`} value={digit} onChange={event => updateDigit(index, event.target.value)} onKeyDown={event => handleKeyDown(index, event)} onPaste={handlePaste} inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} maxLength={1} aria-label={`OTP digit ${index + 1}`} className="h-12 min-w-0 flex-1 rounded-xl border border-gray-300 bg-gray-50 text-center text-[17px] font-bold text-gray-900 outline-none transition-colors focus:border-gray-900 focus:bg-white"/>
+        ))}
+      </div>
+      {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-[11px] text-rose-600"><AlertTriangle size={13}/>{error}</div>}
+      <button type="button" onClick={onVerify} disabled={digits.some(digit => !digit) || verifying} className="h-[54px] w-full rounded-xl text-[15px] font-bold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none" style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>{verifying ? "Verifying…" : "Verify OTP"}</button>
+      <p className="text-center text-[12px] text-gray-500">Didn't receive the code? <button type="button" onClick={onResend} disabled={resendIn > 0 || resending} className="cursor-pointer text-[12px] font-semibold text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:text-gray-400">{resending ? "Sending…" : resendIn > 0 ? `Resend in ${resendIn}s` : "Resend OTP"}</button></p>
+    </div>
+  );
+}
 
-        <main className="flex flex-1 items-center justify-center px-8 py-8">
+function SumsubKycModal({ open, onExit }: { open: boolean; onExit: (status: KycStatus) => void }) {
+  const sdkUrl = import.meta.env.VITE_SUMSUB_WEBSDK_URL as string | undefined;
+
+  useEffect(() => {
+    if (!open) return;
+    function handleMessage(event: MessageEvent) {
+      if (!sdkUrl) return;
+      let sdkOrigin = "";
+      try { sdkOrigin = new URL(sdkUrl).origin; } catch { return; }
+      if (event.origin !== sdkOrigin || !event.data || typeof event.data !== "object") return;
+      const returnedStatus = normalizeKycStatus(String((event.data as { status?: string }).status || ""));
+      if (returnedStatus) onExit(returnedStatus);
+    }
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [open, sdkUrl, onExit]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[2px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="sumsub-modal-title">
+      <div className="flex h-[min(820px,92vh)] w-full max-w-[920px] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-gray-200 px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50"><ShieldCheck size={18} className="text-indigo-600"/></span><div><h2 id="sumsub-modal-title" className="text-[15px] font-semibold text-gray-900">Business verification</h2><p className="mt-0.5 text-[11px] text-gray-500">Secure verification powered by Sumsub</p></div></div>
+          <button type="button" onClick={() => onExit("incomplete")} aria-label="Close KYC verification" className="flex h-9 w-9 items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X size={18}/></button>
+        </div>
+        <div className="min-h-0 flex-1 bg-gray-50">
+          {sdkUrl ? <iframe src={sdkUrl} title="Sumsub business verification" className="h-full w-full border-0" allow="camera; microphone; clipboard-read; clipboard-write"/> : <div className="flex h-full items-center justify-center p-6"><div className="max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50"><ExternalLink size={21} className="text-indigo-600"/></span><h3 className="mt-4 text-[17px] font-semibold text-gray-900">Continue securely with Sumsub</h3><p className="mt-2 text-[12px] leading-5 text-gray-500">The public Sumsub demo cannot be embedded because it blocks third-party iframes. Connect a backend-generated WebSDK URL to run verification inside this dialog.</p><button type="button" onClick={() => window.open("https://sumsub.com/free-demo/", "_blank", "noopener,noreferrer")} className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-[12px] font-semibold text-white hover:bg-indigo-700">Open Sumsub demo <ExternalLink size={13}/></button></div></div>}
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-4 border-t border-gray-200 px-5 py-3 sm:px-6"><p className="text-[10px] text-gray-500">You can finish later from Settings → Business → Account details.</p><button type="button" onClick={() => onExit("incomplete")} className="text-[12px] font-semibold text-gray-600 hover:text-gray-900">Finish later</button></div>
+      </div>
+    </div>
+  );
+}
+
+function WhyKycDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null;
+  const reasons = [
+    { icon: BadgeCheck, title:"Meet verification requirements", description:"Confirm the legal business and its authorised representatives before money movement is enabled." },
+    { icon: ShieldCheck, title:"Protect your account", description:"Reduce impersonation, fraud, and unauthorised access across payments and payouts." },
+    { icon: WalletCards, title:"Unlock Treflo Pay features", description:"Activate collections, payouts, settlements, higher limits, and enterprise payment services." },
+  ];
+  return <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="why-kyc-title"><div className="w-full max-w-[480px] rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><h2 id="why-kyc-title" className="text-[19px] font-semibold text-gray-900">Why does my business need KYC?</h2><p className="mt-1.5 text-[12px] leading-5 text-gray-500">Verification helps Treflo Pay provide secure, compliant business payment services.</p></div><button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X size={17}/></button></div><div className="mt-6 space-y-4">{reasons.map(({icon:Icon,title,description}) => <div key={title} className="flex gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50"><Icon size={18} className="text-indigo-600"/></span><div><p className="text-[13px] font-semibold text-gray-900">{title}</p><p className="mt-1 text-[11px] leading-4 text-gray-500">{description}</p></div></div>)}</div><button type="button" onClick={onClose} className="mt-6 h-11 w-full rounded-xl bg-indigo-600 text-[13px] font-semibold text-white hover:bg-indigo-700">Got it</button></div></div>;
+}
+
+function SignupFlowPage({ onLogin, onComplete }: SignupOnboardingProps) {
+  const [onboarding, setOnboarding] = useState<OnboardingState>(() => {
+    if (new URLSearchParams(window.location.search).get("resetOnboarding") === "1") {
+      writeOnboardingState(DEFAULT_ONBOARDING_STATE);
+      return { ...DEFAULT_ONBOARDING_STATE };
+    }
+    return readOnboardingState();
+  });
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [mobileOtpSent, setMobileOtpSent] = useState(false);
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [otpDigits, setOtpDigits] = useState<string[]>(Array(6).fill(""));
+  const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+  const [otpExpiresIn, setOtpExpiresIn] = useState(0);
+  const [error, setError] = useState("");
+  const [sumsubLaunched, setSumsubLaunched] = useState(false);
+  const [kycModalOpen, setKycModalOpen] = useState(false);
+  const [whyKycOpen, setWhyKycOpen] = useState(false);
+
+  const stage = onboarding.stage;
+  const inputCls = "h-[54px] w-full rounded-xl border border-[#8f949b] bg-white px-4 text-[14px] text-gray-900 placeholder:text-gray-500 outline-none transition-colors duration-200 focus:border-gray-900";
+  const floatingInputCls = inputCls + " peer pb-1 pt-[18px] placeholder:text-transparent";
+  const floatingLabelCls = "pointer-events-none absolute left-4 top-[7px] text-[11px] font-normal text-gray-500 transition-all duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[14px] peer-focus:top-[7px] peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-gray-700";
+  const labelCls = "mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-600";
+  const primaryCls = "h-[54px] w-full rounded-xl text-[15px] font-bold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none";
+  const primaryStyle = { background:"linear-gradient(135deg,#6366F1,#8B5CF6)" };
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(onboarding.email);
+  const passwordRequirements = [
+    { label:"Lowercase character", valid:/[a-z]/.test(password) },
+    { label:"Uppercase character", valid:/[A-Z]/.test(password) },
+    { label:"Number", valid:/\d/.test(password) },
+    { label:"14 characters minimum", valid:password.length >= 14 },
+  ];
+  const passwordValid = passwordRequirements.every(item => item.valid);
+  const selectedPhoneCountry = PHONE_COUNTRIES.find(country => country.iso === onboarding.phoneCountry) || PHONE_COUNTRIES[0];
+  const firstName = onboarding.fullName.trim().split(/\s+/)[0] || "there";
+
+  function patchOnboarding(patch: Partial<OnboardingState>) {
+    setOnboarding(current => {
+      const next = { ...current, ...patch, updatedAt:new Date().toISOString() };
+      writeOnboardingState(next);
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
+
+  useEffect(() => {
+    if (otpExpiresIn <= 0) return;
+    const timer = window.setTimeout(() => setOtpExpiresIn(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [otpExpiresIn]);
+
+  useEffect(() => {
+    if (stage !== "account_processing") return;
+    const timer = window.setTimeout(() => patchOnboarding({ stage:"account_success" }), 1500);
+    return () => window.clearTimeout(timer);
+  }, [stage]);
+
+  useEffect(() => {
+    if (stage !== "email" || emailOtpSent) return;
+    setLoading(true);
+    const timer = window.setTimeout(() => { setLoading(false); setEmailOtpSent(true); setResendIn(30); setOtpExpiresIn(300); }, 650);
+    return () => window.clearTimeout(timer);
+  }, [stage, emailOtpSent]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const returnedKycStatus = normalizeKycStatus(params.get("kyc_status") || params.get("sumsubResult"));
+    if (!returnedKycStatus) return;
+    const next = updateStoredOnboardingState({ stage:"dashboard", kycStatus:returnedKycStatus });
+    setOnboarding(next);
+    onComplete(returnedKycStatus);
+  }, []);
+
+  useEffect(() => {
+    if (stage === "dashboard") onComplete(onboarding.kycStatus);
+  }, [stage]);
+
+  function submitAccount(event: React.FormEvent) {
+    event.preventDefault();
+    if (onboarding.fullName.trim().length < 2) return setError("Enter your full legal name.");
+    if (!emailValid) return setError("Enter a valid company email address.");
+    if (!passwordValid) return setError("Create a password that meets all four requirements.");
+    setError(""); setLoading(true);
+    window.setTimeout(() => { setLoading(false); patchOnboarding({ stage:"mobile", accountStatus:"completed", mobileVerificationStatus:"in_progress" }); }, 750);
+  }
+
+  function sendMobileOtp() {
+    if (onboarding.mobile.length !== selectedPhoneCountry.digits) return setError(`Enter a valid ${selectedPhoneCountry.digits}-digit mobile number.`);
+    setError(""); setLoading(true);
+    window.setTimeout(() => { setLoading(false); setMobileOtpSent(true); setOtpDigits(Array(6).fill("")); setResendIn(30); setOtpExpiresIn(300); }, 650);
+  }
+
+  function resendOtp() {
+    setResending(true); setError(""); setOtpDigits(Array(6).fill(""));
+    window.setTimeout(() => { setResending(false); setResendIn(30); setOtpExpiresIn(300); }, 650);
+  }
+
+  function verifyOtp(target: "mobile" | "email") {
+    const code = otpDigits.join("");
+    if (otpExpiresIn <= 0) return setError("This verification code has expired. Request a new OTP.");
+    if (code === "000000") return setError("That code is incorrect. Check the code and try again.");
+    if (code.length !== 6) return setError("Enter the complete 6-digit verification code.");
+    setError(""); setLoading(true);
+    window.setTimeout(() => {
+      setLoading(false); setOtpDigits(Array(6).fill(""));
+      if (target === "mobile") patchOnboarding({ stage:"account_processing", mobileVerificationStatus:"completed", basicInformationStatus:"not_started" });
+      else patchOnboarding({ stage:"kyc_intro", emailVerificationStatus:"completed", kycStatus:"pending" });
+    }, 700);
+  }
+
+  function submitBusiness(event: React.FormEvent) {
+    event.preventDefault();
+    if (!onboarding.businessName || !onboarding.businessCategory || !onboarding.industry) return setError("Complete all required business information.");
+    setError(""); setLoading(true);
+    window.setTimeout(() => { setLoading(false); setEmailOtpSent(false); setOtpDigits(Array(6).fill("")); patchOnboarding({ stage:"email", basicInformationStatus:"completed", emailVerificationStatus:"in_progress" }); }, 700);
+  }
+
+  function launchSumsub() {
+    patchOnboarding({ kycStatus:"in_progress" });
+    setSumsubLaunched(true);
+    setKycModalOpen(true);
+  }
+
+  function exitSumsub(status: KycStatus) {
+    setKycModalOpen(false);
+    continueToDashboard(status);
+  }
+
+  function continueToDashboard(status: KycStatus = onboarding.kycStatus) {
+    patchOnboarding({ stage:"dashboard", kycStatus:status });
+    onComplete(status);
+  }
+
+  const showOnboardingTimeline = ["account_success","business","email","kyc_intro","kyc_external"].includes(stage);
+  const timeline = [
+    { label:"Account created", status:onboarding.accountStatus === "completed" ? "done" as const : "in_progress" as const },
+    { label:"Business information", status:stage === "account_success" ? "pending" as const : onboarding.basicInformationStatus === "completed" ? "done" as const : onboarding.basicInformationStatus === "in_progress" ? "in_progress" as const : "pending" as const },
+    { label:"KYC verification", status:onboarding.kycStatus === "completed" ? "done" as const : onboarding.kycStatus === "in_progress" || stage === "kyc_intro" || stage === "kyc_external" ? "in_progress" as const : "pending" as const },
+  ];
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background">
+      <AuthBrand onboardingTimeline={showOnboardingTimeline ? timeline : undefined}/>
+      <div className="auth-form-panel relative flex flex-1 flex-col overflow-y-auto">
+        {(stage === "account" || stage === "email" || stage === "kyc_intro") && <header className={`flex min-h-[72px] items-center gap-4 border-b border-gray-100 px-5 py-4 sm:px-8 ${stage === "email" ? "justify-start" : "justify-end"}`}>
+          {stage === "account" && <p className="text-right text-[13px] text-gray-500">Already have an account? <button onClick={onLogin} className="text-[13px] font-semibold text-indigo-600 hover:text-indigo-700">Sign in</button></p>}
+          {stage === "email" && <button type="button" onClick={() => patchOnboarding({ stage:"business", basicInformationStatus:"in_progress" })} className="flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-gray-600 hover:text-gray-900"><ArrowLeft size={14}/> Back</button>}
+          {stage === "kyc_intro" && <button type="button" onClick={() => continueToDashboard("pending")} className="cursor-pointer text-[12px] font-semibold text-indigo-600 hover:text-indigo-700">Skip</button>}
+        </header>}
+
+        <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
           <div className="w-full max-w-[420px]">
-            {step === 1 && !emailVerified && <div>
-              <h1 className="text-center text-[32px] font-bold leading-[48px] text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Welcome to Treflo Pay 👋</h1>
+            {stage === "account" && <form onSubmit={submitAccount}>
+              <h2 className="text-center text-[32px] font-bold leading-[48px] text-gray-900">Welcome to Treflo Pay 👋</h2>
               <p className="mb-8 mt-1 text-center text-[14px] leading-[21px] text-gray-500">We just need a few details to set up your business account.</p>
               <div className="space-y-6">
-                <div>
-                  <div className="relative">
-                    <input value={fullName} onChange={event => setFullName(event.target.value)} placeholder=" " aria-label="Full legal name" className={floatingInputCls}/>
-                    <label className={floatingLabelCls}>Full legal name</label>
-                  </div>
-                  <p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">Full name as it appears on identification document</p>
+                <div><div className="relative"><input value={onboarding.fullName} onChange={event => patchOnboarding({ fullName:event.target.value })} placeholder=" " aria-label="Full legal name" className={floatingInputCls}/><label className={floatingLabelCls}>Full legal name</label></div><p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">Full name as it appears on identification document</p></div>
+                <div><div className="relative"><input value={onboarding.email} onChange={event => patchOnboarding({ email:event.target.value })} type="email" placeholder=" " aria-label="Company email" className={floatingInputCls}/><label className={floatingLabelCls}>Company email</label></div><p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">For example 'you@companyname.com'</p></div>
+                <div><div className="relative"><input value={password} onChange={event => setPassword(event.target.value)} type={showPassword ? "text" : "password"} placeholder=" " aria-label="Create password" className={floatingInputCls + " pr-12"}/><label className={floatingLabelCls}>Create password</label><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-indigo-600">{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div>
+                  <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2">{passwordRequirements.map(requirement => <div key={requirement.label} className={`flex items-center gap-1.5 text-[11px] ${!password ? "text-gray-500" : requirement.valid ? "text-emerald-600" : "text-rose-500"}`}><span className={`flex h-3 w-3 items-center justify-center rounded-full ${!password ? "bg-gray-300" : requirement.valid ? "bg-emerald-500" : "bg-rose-500"}`}>{password && (requirement.valid ? <Check size={8} strokeWidth={3} className="text-white"/> : <X size={8} strokeWidth={3} className="text-white"/>)}</span>{requirement.label}</div>)}</div>
                 </div>
-                <div>
-                  <div className="relative">
-                    <input value={email} onChange={event => setEmail(event.target.value)} type="email" placeholder=" " aria-label="Company email" className={floatingInputCls}/>
-                    <label className={floatingLabelCls}>Company email</label>
-                  </div>
-                  <p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">For example 'you@companyname.com'</p>
-                </div>
-                <div>
-                  <div className="relative">
-                    <input
-                      value={password}
-                      onChange={event => setPassword(event.target.value)}
-                      type={showSignupPassword ? "text" : "password"}
-                      placeholder=" "
-                      aria-label="Create password"
-                      className={floatingInputCls + " pr-12"}
-                    />
-                    <label className={floatingLabelCls}>Create password</label>
-                    <button
-                      type="button"
-                      onClick={() => setShowSignupPassword(current => !current)}
-                      aria-label={showSignupPassword ? "Hide password" : "Show password"}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-indigo-600"
-                    >
-                      {showSignupPassword ? <EyeOff size={16}/> : <Eye size={16}/>}
-                    </button>
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2">
-                    {passwordRequirements.map(requirement => {
-                      const hasPassword = password.length > 0;
-                      const stateClass = !hasPassword ? "text-gray-500" : requirement.valid ? "text-emerald-600" : "text-rose-500";
-                      const indicatorClass = !hasPassword ? "bg-gray-300" : requirement.valid ? "bg-emerald-500" : "bg-rose-500";
-                      return (
-                        <div key={requirement.label} className={`flex items-center gap-1.5 text-[11px] leading-[16.5px] transition-colors ${stateClass}`}>
-                          <span className={`flex h-3 w-3 shrink-0 items-center justify-center rounded-full transition-colors ${indicatorClass}`}>
-                            {hasPassword && (requirement.valid ? <Check size={8} strokeWidth={3} className="text-white"/> : <X size={8} strokeWidth={3} className="text-white"/>)}
-                          </span>
-                          {requirement.label}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                <button onClick={() => openOtp("email")} disabled={!fullName || !email || !passwordIsStrong} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Sign up for free</button>
+                {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-[11px] text-rose-600"><AlertTriangle size={13}/>{error}</div>}
+                <button type="submit" disabled={loading || !onboarding.fullName || !emailValid || !passwordValid} className={primaryCls} style={primaryStyle}>{loading ? "Creating account…" : "Sign up for free"}</button>
               </div>
-            </div>}
+            </form>}
 
-            {step === 1 && emailVerified && !mobileVerified && <div>
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50"><CheckCircle2 size={22} className="text-emerald-500"/></div>
-              <h1 className="mb-1 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Let's verify your contact details.</h1>
-              <p className="mb-6 text-[13px] text-gray-500">Your email is verified. Add a mobile number to secure your account.</p>
+            {stage === "mobile" && (!mobileOtpSent ? <div>
+              <h2 className="text-[24px] font-bold text-gray-900">Let's verify your contact number</h2>
+              <p className="mb-7 mt-2 text-[13px] leading-5 text-gray-500">We'll send a one-time code to confirm your mobile number and secure your account.</p>
+              <div className="space-y-5">
+                <div className="flex h-[54px] overflow-hidden rounded-xl border border-[#8f949b] bg-white transition-colors focus-within:border-gray-900"><div className="relative flex shrink-0 items-center border-r border-gray-200"><select value={onboarding.phoneCountry} onChange={event => { patchOnboarding({ phoneCountry:event.target.value, mobile:"" }); setError(""); }} aria-label="Country code" className="h-full appearance-none bg-white py-0 pl-3 pr-8 text-[13px] text-gray-700 outline-none">{PHONE_COUNTRIES.map(country => <option key={country.iso} value={country.iso}>{country.flag} {country.dial}</option>)}</select><ChevronDown size={13} className="pointer-events-none absolute right-2.5 text-gray-400"/></div><div className="relative min-w-0 flex-1"><input value={onboarding.mobile} onChange={event => { patchOnboarding({ mobile:event.target.value.replace(/\D/g, "").slice(0, selectedPhoneCountry.digits) }); setError(""); }} inputMode="numeric" autoComplete="tel-national" aria-label="Mobile number" placeholder=" " className="peer h-full w-full bg-white px-4 pb-1 pt-[18px] text-[14px] text-gray-900 outline-none"/><label className="pointer-events-none absolute left-4 top-[7px] text-[11px] font-normal text-gray-500 transition-all duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[14px] peer-focus:top-[7px] peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-gray-700">Mobile number</label></div></div>
+                <button type="button" onClick={sendMobileOtp} disabled={loading || onboarding.mobile.length !== selectedPhoneCountry.digits} className={primaryCls} style={primaryStyle}>{loading ? "Sending OTP…" : "Send OTP"}</button>
+                {error && <div role="alert" className="text-[11px] text-rose-600">{error}</div>}
+              </div>
+            </div> : <div>
+              <h2 className="text-[24px] font-bold text-gray-900">Verify your mobile number</h2>
+              <p className="mb-6 mt-2 text-[13px] leading-5 text-gray-500">OTP sent to <span className="font-semibold text-gray-700">{selectedPhoneCountry.flag} {selectedPhoneCountry.dial} {onboarding.mobile}</span>. <button type="button" onClick={() => { setMobileOtpSent(false); setOtpExpiresIn(0); setOtpDigits(Array(6).fill("")); setError(""); }} className="cursor-pointer text-[13px] font-semibold text-indigo-600 hover:text-indigo-700">Change number</button></p>
+              <InlineOtpPanel idPrefix="mobile-otp" digits={otpDigits} onDigitsChange={setOtpDigits} onVerify={() => verifyOtp("mobile")} onResend={resendOtp} verifying={loading} resending={resending} resendIn={resendIn} expiresIn={otpExpiresIn} error={error}/>
+            </div>)}
+
+            {stage === "account_processing" && <div className="text-center"><div className="mx-auto h-8 w-8 animate-spin rounded-full border-[3px] border-indigo-100 border-t-indigo-600"/><h2 className="mt-5 text-[24px] font-bold text-gray-900">Creating your business account</h2><p className="mt-2 text-[13px] text-gray-500">Securing your details and preparing the next step…</p></div>}
+
+            {stage === "account_success" && <div className="text-center"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50"><BadgeCheck size={29} className="text-emerald-500"/></span><h2 className="mt-5 whitespace-nowrap text-[clamp(20px,6vw,24px)] font-bold leading-9 text-gray-900">Great! You’re all set, {firstName}!</h2><p className="mt-2 text-[13px] text-gray-500">Your account is ready to go.</p><div className="mt-6 py-2 text-left lg:hidden">{timeline.map((item, index) => <div key={item.label} className="relative flex min-h-[50px] items-start gap-3 last:min-h-0">{index < timeline.length - 1 && <span className={`absolute left-[10px] top-5 h-[30px] w-px ${item.status === "done" ? "bg-emerald-300" : "bg-gray-300"}`}/>}<span className={`relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${item.status === "done" ? "border-emerald-500 bg-emerald-500 text-white" : item.status === "in_progress" ? "border-indigo-600 bg-white text-indigo-600 ring-4 ring-indigo-50" : "border-gray-300 bg-white text-gray-400"}`}>{item.status === "done" ? <Check size={11} strokeWidth={3}/> : item.status === "in_progress" ? <Clock size={10}/> : <span className="h-1.5 w-1.5 rounded-full bg-current"/>}</span><span className={`text-[12px] font-semibold ${item.status === "pending" ? "text-gray-500" : "text-gray-800"}`}>{item.label}</span></div>)}</div><button type="button" onClick={() => patchOnboarding({ stage:"business", basicInformationStatus:"in_progress" })} className={`${primaryCls} mt-7`} style={primaryStyle}>Continue</button></div>}
+
+            {stage === "business" && <form onSubmit={submitBusiness}>
+              <h2 className="mb-1 text-[24px] font-bold text-gray-900">Tell us about your business</h2><p className="mb-6 text-[13px] text-gray-500">Complete your Treflo Pay business account with a few business details.</p>
               <div className="space-y-4">
-                <div><label className={labelCls}>Mobile Number</label><input value={mobile} onChange={e => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="numeric" placeholder="98765 43210" className={inputCls}/></div>
-                <button onClick={() => openOtp("mobile")} disabled={mobile.length !== 10} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Send OTP</button>
+                <div className="relative"><input value={onboarding.businessName} onChange={event => patchOnboarding({ businessName:event.target.value })} placeholder=" " aria-label="Business name" className={floatingInputCls}/><label className={floatingLabelCls}>Business name</label></div>
+                <div className="relative"><select value={onboarding.businessCategory} onChange={event => patchOnboarding({ businessCategory:event.target.value })} aria-label="Business category" className={`${inputCls} peer cursor-pointer appearance-none pb-1 pr-11 pt-[18px]`}><option value="" disabled>Select business category</option>{["Private limited company","Partnership","Sole proprietorship","LLP","Trust / NGO","Other"].map(option => <option key={option}>{option}</option>)}</select><label className={`${floatingLabelCls} top-[7px] translate-y-0 text-[11px] peer-focus:text-gray-700`}>Business category</label><ChevronDown size={16} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"/></div>
+                <div className="relative"><select value={onboarding.industry} onChange={event => patchOnboarding({ industry:event.target.value })} aria-label="Industry" className={`${inputCls} peer cursor-pointer appearance-none pb-1 pr-11 pt-[18px]`}><option value="" disabled>Select industry</option>{["Software & SaaS","E-commerce & Retail","Financial Services","Healthcare","Education & EdTech","Logistics & Supply Chain","Media & Entertainment","Travel & Hospitality","Manufacturing"].map(option => <option key={option} value={option}>{option}</option>)}</select><label className={`${floatingLabelCls} top-[7px] translate-y-0 text-[11px] peer-focus:text-gray-700`}>Industry</label><ChevronDown size={16} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"/></div>
+                <div className="relative"><input value={onboarding.gstin} onChange={event => patchOnboarding({ gstin:event.target.value.toUpperCase().slice(0, 15) })} placeholder=" " aria-label="GSTIN optional" className={floatingInputCls}/><label className={floatingLabelCls}>GSTIN <span className="text-gray-400">(Optional)</span></label></div>
+                {error && <div role="alert" className="text-[11px] text-rose-600">{error}</div>}
+                <div className="pt-1"><button type="submit" disabled={loading || !onboarding.businessName || !onboarding.businessCategory || !onboarding.industry} className={primaryCls} style={primaryStyle}>{loading ? "Saving…" : "Continue"}</button></div>
               </div>
-            </div>}
+            </form>}
 
-            {step === 1 && mobileVerified && <div className="text-center">
-              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50"><CheckCircle2 size={28} className="text-emerald-500"/></div>
-              <h1 className="mb-2 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Contact details verified</h1>
-              <p className="mb-6 text-[13px] text-gray-500">Your email and mobile number are verified.</p>
-              <button onClick={() => setStep(2)} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Continue <ChevronRight size={14} className="ml-1 inline"/></button>
-            </div>}
+            {stage === "email" && <div><h2 className="text-[24px] font-bold text-gray-900">Verify your business email</h2><p className="mb-6 mt-2 text-[13px] leading-5 text-gray-500">Enter the 6-digit code sent to <span className="font-semibold text-gray-700">{onboarding.email}</span>.</p>{loading && !emailOtpSent ? <div className="rounded-xl bg-gray-50 p-5 text-center text-[12px] text-gray-500">Sending verification code…</div> : <InlineOtpPanel idPrefix="email-otp" digits={otpDigits} onDigitsChange={setOtpDigits} onVerify={() => verifyOtp("email")} onResend={resendOtp} verifying={loading} resending={resending} resendIn={resendIn} expiresIn={otpExpiresIn} error={error}/>}</div>}
 
-            {step === 2 && <div>
-              <h1 className="mb-1 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Tell us about your business</h1>
-              <p className="mb-6 text-[13px] text-gray-500">This helps us personalize your account and complete verification faster.</p>
-              <div className="space-y-4">
-                <div><label className={labelCls}>Business Name</label><input value={businessName} onChange={e => setBusinessName(e.target.value)} placeholder="Acme Technologies Pvt. Ltd." className={inputCls}/></div>
-                <div><label className={labelCls}>Business Category</label><select value={businessCategory} onChange={e => setBusinessCategory(e.target.value)} className={inputCls + " cursor-pointer"}><option value="">Select category</option>{["Private limited company", "Partnership", "Sole proprietorship", "LLP", "Trust / NGO", "Other"].map(option => <option key={option}>{option}</option>)}</select></div>
-                <div><label className={labelCls}>Industry</label><input list="industry-options" value={industry} onChange={e => setIndustry(e.target.value)} placeholder="Search or select industry" className={inputCls}/><datalist id="industry-options">{["Software & SaaS", "E-commerce & Retail", "Financial Services", "Healthcare", "Education & EdTech", "Logistics & Supply Chain", "Media & Entertainment", "Travel & Hospitality", "Manufacturing"].map(option => <option key={option} value={option}/>)}</datalist></div>
-                <div><label className={labelCls}>GSTIN <span className="normal-case font-normal text-gray-400">(Optional)</span></label><input value={gstin} onChange={e => setGstin(e.target.value.toUpperCase())} placeholder="22AAAAA0000A1Z5" className={inputCls}/></div>
-                <div className="flex gap-3 pt-1"><button onClick={() => setStep(1)} className="rounded-xl border border-gray-200 px-5 py-2.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-50">Back</button><button onClick={() => setStep(3)} disabled={!businessName || !businessCategory || !industry} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Continue <ChevronRight size={14} className="ml-1 inline"/></button></div>
-              </div>
-            </div>}
+            {stage === "kyc_intro" && <div><div className="mb-7"><h2 className="text-[26px] font-bold text-gray-900">Activate your business account</h2><p className="mt-2 max-w-md text-[13px] leading-5 text-gray-500">Complete a secure business verification with Sumsub to unlock payments, payouts, settlements, and higher account limits.</p></div><div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"><div className="border-b border-gray-100 bg-gray-50 px-5 py-4"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50"><ShieldCheck size={21} className="text-indigo-600"/></span><div><p className="text-[16px] font-semibold text-gray-900">Secure, guided verification</p><p className="mt-1 text-[12px] leading-5 text-gray-500">Have your business and authorised representative details ready. Most applications take only a few minutes.</p></div></div></div><div className="space-y-4 px-5 py-5">{[
+                  { icon:BadgeCheck, title:"Verify your business identity", description:"Confirm legal business and representative details." },
+                  { icon:ShieldCheck, title:"Keep your information protected", description:"Your verification data is handled securely by Sumsub." },
+                  { icon:WalletCards, title:"Activate payments and payouts", description:"Verification unlocks your business account and eligible services." },
+                ].map(({icon:Icon,title,description}) => <div key={title} className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50"><Icon size={17} className="text-indigo-600"/></span><div><p className="text-[13px] font-semibold text-gray-800">{title}</p><p className="mt-0.5 text-[11px] leading-4 text-gray-500">{description}</p></div></div>)}</div><div className="border-t border-gray-100 px-5 py-3"><button type="button" onClick={() => setWhyKycOpen(true)} className="text-[12px] font-semibold text-indigo-600 hover:text-indigo-700">Why is this needed?</button></div></div><button type="button" onClick={launchSumsub} className={primaryCls} style={primaryStyle}>Continue to KYC <ChevronRight size={14} className="ml-1 inline"/></button><p className="mt-5 text-center text-[10px] text-gray-400">Identity verification is securely provided by <a href="https://sumsub.com/" target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">Sumsub</a>.</p></div>}
 
-            {step === 3 && <div>
-              <h1 className="mb-1 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Where should we send your settlements?</h1>
-              <p className="mb-5 text-[13px] text-gray-500">Add the bank account where you want to receive payments.</p>
-              <div className="mb-5 flex gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-3.5"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-indigo-600"/><p className="text-[12px] leading-relaxed text-indigo-900">Your bank details are required to settle payments securely. We use bank-grade encryption and only use this account for settlement transfers.</p></div>
-              <div className="space-y-4">
-                <div><label className={labelCls}>Account Holder Name</label><input value={accountHolder} onChange={e => setAccountHolder(e.target.value)} placeholder="Name as per bank records" className={inputCls}/></div>
-                <div><label className={labelCls}>Account Number</label><input value={accountNumber} onChange={e => setAccountNumber(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Enter account number" className={inputCls}/></div>
-                <div><label className={labelCls}>IFSC Code</label><input value={ifsc} onChange={e => setIfsc(e.target.value.toUpperCase().slice(0, 11))} placeholder="HDFC0001234" className={inputCls}/>{detectedBank && <p className="mt-1.5 text-[11px] font-medium text-emerald-600">{detectedBank}</p>}</div>
-                <div className="flex gap-3 pt-1"><button onClick={() => setStep(2)} className="rounded-xl border border-gray-200 px-5 py-2.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-50">Back</button><button onClick={() => setStep(4)} disabled={!accountHolder || accountNumber.length < 8 || ifsc.length !== 11} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Continue <ChevronRight size={14} className="ml-1 inline"/></button></div>
-              </div>
-            </div>}
-
-            {step === 4 && <div>
-              <h1 className="mb-1 text-[24px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>KYC Verification</h1>
-              <p className="mb-6 text-[13px] text-gray-500">Upload an identity document to verify your business owner.</p>
-              <div className="rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/50 p-5">
-                <label className={labelCls}>Director / Proprietor ID</label>
-                <p className="mb-4 text-[12px] leading-relaxed text-gray-500">Aadhaar, PAN, or Passport of the business owner. Accepted formats: PDF, JPG, or PNG.</p>
-                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-3 text-[13px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-50">
-                  <Upload size={16}/>{kycDocument ? "Replace document" : "Upload document"}
-                  <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={event => setKycDocument(event.target.files?.[0] || null)}/>
-                </label>
-                {kycDocument && <div className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-[12px] text-emerald-700"><CheckCircle2 size={14}/><span className="truncate">{kycDocument.name}</span></div>}
-              </div>
-              <div className="mt-5 flex gap-3"><button onClick={() => setStep(3)} className="rounded-xl border border-gray-200 px-5 py-2.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-50">Back</button><button onClick={completeSignup} disabled={!kycDocument || loading} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>{loading ? "Verifying…" : "Complete setup"} <ChevronRight size={14} className="ml-1 inline"/></button></div>
-            </div>}
+            {stage === "kyc_external" && <div className="text-center"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50"><ShieldCheck size={26} className="text-indigo-600"/></span><h2 className="mt-5 text-[24px] font-bold text-gray-900">KYC verification in progress</h2><p className="mx-auto mt-2 max-w-sm text-[13px] leading-5 text-gray-500">{sumsubLaunched ? "Complete the secure Sumsub verification, then return here. You can use the dashboard while verification is reviewed." : "Your verification can be resumed from the dashboard."}</p><button type="button" onClick={() => continueToDashboard("in_progress")} className={`${primaryCls} mt-6`} style={primaryStyle}>Continue to dashboard</button></div>}
           </div>
         </main>
-        <LegalLinks className="absolute bottom-[22px] left-1/2 -translate-x-1/2 whitespace-nowrap" />
+        {stage === "account" && <LegalLinks className="pb-[22px]"/>}
       </div>
-
-      {otpTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
-        <div className="w-full max-w-[380px] rounded-2xl bg-white p-6 shadow-2xl">
-          <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50">{otpTarget === "email" ? <Mail size={20} className="text-indigo-600"/> : <Phone size={20} className="text-indigo-600"/>}</div>
-          <h2 className="mb-1 text-[20px] font-bold text-gray-900" style={{ fontFamily:"'Geist',sans-serif" }}>Verify your {otpTarget === "email" ? "email" : "mobile number"}</h2>
-          <p className="mb-5 text-[13px] text-gray-500">Enter the 6-digit OTP sent to {otpTarget === "email" ? email : `+91 ${mobile}`}.</p>
-          <div className="mb-5 flex justify-between gap-2">{Array.from({ length: 6 }, (_, index) => <input key={index} id={`otp-${index}`} value={otp[index] || ""} onChange={e => updateOtp(index, e.target.value)} inputMode="numeric" maxLength={1} className="h-11 w-11 rounded-xl border border-gray-200 bg-gray-50 text-center text-[16px] font-bold text-gray-900 outline-none focus:border-gray-900 focus:bg-white"/>)}</div>
-          <button onClick={verifyOtp} disabled={otp.length !== 6} className={primaryCls} style={{ background:"linear-gradient(135deg,#6366F1,#8B5CF6)" }}>Verify OTP</button>
-          <button onClick={() => setOtpTarget(null)} className="mt-3 w-full text-[12px] font-medium text-gray-500 hover:text-gray-700">Cancel</button>
-        </div>
-      </div>}
+      <WhyKycDialog open={whyKycOpen} onClose={() => setWhyKycOpen(false)}/>
+      <SumsubKycModal open={kycModalOpen} onExit={exitSumsub}/>
     </div>
   );
 }
@@ -5194,9 +5413,13 @@ function SignupFlowPage({ onLogin, onComplete }: { onLogin: () => void; onComple
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [authScreen, setAuthScreen] = useState<AuthScreen | null>(() =>
-    localStorage.getItem("treflopay_session") === "1" ? null : "login"
-  );
+  const [authScreen, setAuthScreen] = useState<AuthScreen | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedAuth = params.get("auth");
+    if (normalizeKycStatus(params.get("kyc_status") || params.get("sumsubResult"))) return "signup";
+    if (requestedAuth === "login" || requestedAuth === "signup" || requestedAuth === "forgot") return requestedAuth;
+    return localStorage.getItem("treflopay_session") === "1" ? null : "login";
+  });
   const [page, setPage] = useState<PageId>(() =>
     new URLSearchParams(window.location.search).get("page") === "on-off-ramp"
       ? "on-off-ramp"
@@ -5206,27 +5429,78 @@ export default function App() {
   const [settingsNavigationKey, setSettingsNavigationKey] = useState(0);
   const [selectedReport, setSelectedReport] = useState<ReportType>("transactions");
   const [selectedBatch, setSelectedBatch] = useState<typeof BULK_BATCHES[number]>(BULK_BATCHES[0]);
-  const [isDark, setIsDark] = useState(false);
-  const [kycVerified] = useState(false);
+  const [isDark, setIsDark] = useState(() => localStorage.getItem(THEME_STORAGE_KEY) === "dark");
+  const [onboardingState, setOnboardingState] = useState<OnboardingState>(() => readOnboardingState());
   const [kycDismissed, setKycDismissed] = useState(() => sessionStorage.getItem("treflopay_kyc_dismissed") === "1");
-  const [kycOnboarding, setKycOnboarding] = useState(false);
+  const [globalKycModalOpen, setGlobalKycModalOpen] = useState(false);
+  const kycVerified = onboardingState.kycStatus === "completed";
+  const isInitialAccount = localStorage.getItem("treflopay_new_account") === "1";
 
-  function handleLogin() {
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [isDark]);
+
+  function toggleTheme() {
+    setIsDark(current => {
+      const next = !current;
+      localStorage.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
+      return next;
+    });
+  }
+
+  function handleLogin(kycStatus?: KycStatus) {
     localStorage.setItem("treflopay_session", "1");
     sessionStorage.removeItem("treflopay_kyc_dismissed");
+    if (kycStatus) {
+      localStorage.setItem("treflopay_new_account", "1");
+      const nextOnboarding = updateStoredOnboardingState({ stage:"dashboard", kycStatus });
+      setOnboardingState(nextOnboarding);
+    } else {
+      setOnboardingState(readOnboardingState());
+    }
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete("auth");
+    nextUrl.searchParams.delete("kyc_status");
+    nextUrl.searchParams.delete("sumsubResult");
+    nextUrl.searchParams.delete("resetOnboarding");
+    window.history.replaceState({}, "", `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
     setKycDismissed(false);
     setAuthScreen(null);
   }
   function handleLogout() {
     localStorage.removeItem("treflopay_session");
+    localStorage.removeItem("treflopay_new_account");
+    localStorage.removeItem(ONBOARDING_STORAGE_KEY);
     sessionStorage.removeItem("treflopay_kyc_dismissed");
+    setOnboardingState({ ...DEFAULT_ONBOARDING_STATE });
     setKycDismissed(false);
-    setKycOnboarding(false);
+    setAuthScreen("login");
+  }
+  function startNewSignup() {
+    localStorage.removeItem("treflopay_session");
+    localStorage.removeItem("treflopay_new_account");
+    localStorage.removeItem(ONBOARDING_STORAGE_KEY);
+    sessionStorage.removeItem("treflopay_kyc_dismissed");
+    setOnboardingState({ ...DEFAULT_ONBOARDING_STATE });
+    setKycDismissed(false);
+    setAuthScreen("signup");
+  }
+  function addAnotherAccount() {
     setAuthScreen("login");
   }
   function dismissKycNudge() {
     sessionStorage.setItem("treflopay_kyc_dismissed", "1");
     setKycDismissed(true);
+  }
+  function openKycModal() {
+    const next = updateStoredOnboardingState({ stage:"dashboard", kycStatus:"in_progress" });
+    setOnboardingState(next);
+    setGlobalKycModalOpen(true);
+  }
+  function closeKycModal(status: KycStatus) {
+    const next = updateStoredOnboardingState({ stage:"dashboard", kycStatus:status });
+    setOnboardingState(next);
+    setGlobalKycModalOpen(false);
   }
   function handlePageChange(nextPage: PageId) {
     if (nextPage === "settings") {
@@ -5241,16 +5515,28 @@ export default function App() {
     setPage("settings");
   }
 
-  if (authScreen === "login") return <LoginPage onLogin={handleLogin} onSignup={() => setAuthScreen("signup")} onForgot={() => setAuthScreen("forgot")} />;
-  if (authScreen === "forgot") return <ForgotPasswordPage onBack={() => setAuthScreen("login")} />;
-  if (authScreen === "signup") return <SignupFlowPage onLogin={() => setAuthScreen("login")} onComplete={handleLogin} />;
-
   const themeStyle = isDark
     ? {}
     : Object.fromEntries(Object.entries(LIGHT_VARS)) as React.CSSProperties;
 
+  const authContent = authScreen === "login"
+    ? <LoginPage onLogin={handleLogin} onSignup={startNewSignup} onForgot={() => setAuthScreen("forgot")} />
+    : authScreen === "forgot"
+      ? <ForgotPasswordPage onBack={() => setAuthScreen("login")} />
+      : authScreen === "signup"
+        ? <SignupFlowPage onLogin={() => setAuthScreen("login")} onComplete={handleLogin} />
+        : null;
+
+  if (authContent) return (
+    <ThemeCtx.Provider value={{ isDark }}>
+      <div className={`auth-theme ${isDark ? "auth-theme--dark" : "auth-theme--light"}`} style={{ fontFamily:"'Geist',sans-serif", ...themeStyle, backgroundColor:"var(--background)", color:"var(--foreground)" }}>
+        {authContent}
+      </div>
+    </ThemeCtx.Provider>
+  );
+
   const PAGES: Record<PageId, React.ReactNode> = {
-    dashboard:      <DashboardPage onViewAllTransactions={(tab) => setPage(tab === "payin" ? "payin" : "payouts")} />,
+    dashboard:      <DashboardPage onViewAllTransactions={(tab) => setPage(tab === "payin" ? "payin" : "payouts")} isInitialAccount={isInitialAccount} kycStatus={onboardingState.kycStatus} onCompleteKyc={openKycModal} />,
     wallet:         <WalletPage onAddMoney={() => setPage("wallet-add-money")} />,
     "wallet-add-money": <AddMoneyPage onBack={() => setPage("wallet")} />,
     "on-off-ramp":  <OnOffRampPage />,
@@ -5273,7 +5559,7 @@ export default function App() {
     "webhooks-ip":  <WebhooksIPPage />,
     developers:     <DevelopersPage />,
     team:           <TeamPage />,
-    settings:       <SettingsExperiencePage initialView={settingsView} navigationKey={settingsNavigationKey} />,
+    settings:       <SettingsExperiencePage initialView={settingsView} navigationKey={settingsNavigationKey} kycStatus={onboardingState.kycStatus} onOpenKyc={openKycModal} isDark={isDark} onToggleTheme={toggleTheme} />,
     help:           <HelpSupportPage />,
   };
 
@@ -5283,24 +5569,21 @@ export default function App() {
         className="flex h-screen overflow-hidden"
         style={{ fontFamily:"'Geist',sans-serif", ...themeStyle, backgroundColor:"var(--background)", color:"var(--foreground)" }}
       >
-        <Sidebar active={page} setActive={handlePageChange} onLogout={handleLogout} toggleDark={() => setIsDark(d => !d)} />
+        <Sidebar active={page} setActive={handlePageChange} onLogout={handleLogout} onAddAccount={addAnotherAccount} />
         <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden">
           <TopNav isDark={isDark} activePage={page} setActivePage={handlePageChange} openSettingsView={openSettingsView} />
           {PAGES[page]}
         </div>
 
-        {!kycVerified && !kycDismissed && !kycOnboarding && page !== "on-off-ramp" && (
+        {!kycVerified && !kycDismissed && !isInitialAccount && page !== "dashboard" && page !== "on-off-ramp" && (
           <KYCToast
             onDismiss={dismissKycNudge}
-            onComplete={() => setKycOnboarding(true)}
+            onComplete={openKycModal}
           />
         )}
 
-        {kycOnboarding && (
-          <KYCOnboardingPage onClose={() => setKycOnboarding(false)} />
-        )}
-
         <AskDex />
+        <SumsubKycModal open={globalKycModalOpen} onExit={closeKycModal}/>
       </div>
     </ThemeCtx.Provider>
   );

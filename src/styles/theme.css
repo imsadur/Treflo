@@ -261,3 +261,119 @@
     white-space: nowrap;
   }
 }
+
+/* Authentication keeps its brand panel constant while the form surface follows
+   the user's saved application theme. */
+.auth-brand-panel {
+  background: linear-gradient(135deg, #171544 0%, #29266f 38%, #4c1d95 72%, #27246f 100%);
+  background-size: 220% 220%;
+  animation: authGradientShift 16s ease-in-out infinite;
+}
+
+.auth-gradient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(2px);
+  will-change: transform;
+}
+
+.auth-gradient-orb-one {
+  right: -100px;
+  top: -100px;
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.34) 0%, transparent 70%);
+  animation: authOrbOne 14s ease-in-out infinite alternate;
+}
+
+.auth-gradient-orb-two {
+  bottom: -80px;
+  left: -60px;
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.25) 0%, transparent 70%);
+  animation: authOrbTwo 18s ease-in-out infinite alternate;
+}
+
+.auth-gradient-orb-three {
+  left: 30%;
+  top: 45%;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(217, 70, 239, 0.17) 0%, transparent 70%);
+  animation: authOrbThree 12s ease-in-out infinite alternate;
+}
+
+.auth-form-panel {
+  background: var(--background);
+  color: var(--foreground);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.auth-theme--dark .auth-form-panel .text-gray-900,
+.auth-theme--dark .auth-form-panel .text-gray-800,
+.auth-theme--dark .auth-form-panel .text-gray-700 {
+  color: var(--foreground) !important;
+}
+
+.auth-theme--dark .auth-form-panel .text-gray-600,
+.auth-theme--dark .auth-form-panel .text-gray-500,
+.auth-theme--dark .auth-form-panel .text-gray-400 {
+  color: var(--muted-foreground) !important;
+}
+
+.auth-theme--dark .auth-form-panel .bg-white {
+  background-color: var(--input-background) !important;
+}
+
+.auth-theme--dark .auth-form-panel .bg-gray-50,
+.auth-theme--dark .auth-form-panel .bg-gray-100 {
+  background-color: var(--muted) !important;
+}
+
+.auth-theme--dark .auth-form-panel .border-gray-100,
+.auth-theme--dark .auth-form-panel .border-gray-200,
+.auth-theme--dark .auth-form-panel .border-gray-300 {
+  border-color: var(--border) !important;
+}
+
+.auth-theme--dark .auth-form-panel input,
+.auth-theme--dark .auth-form-panel select {
+  border-color: var(--input) !important;
+  background-color: var(--input-background) !important;
+  color: var(--foreground) !important;
+  color-scheme: dark;
+}
+
+.auth-theme--dark .auth-form-panel input:focus,
+.auth-theme--dark .auth-form-panel select:focus,
+.auth-theme--dark .auth-form-panel :focus-within {
+  border-color: var(--foreground) !important;
+}
+
+@keyframes authGradientShift {
+  0%, 100% { background-position: 0% 45%; }
+  50% { background-position: 100% 55%; }
+}
+
+@keyframes authOrbOne {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-58px, 72px, 0) scale(1.12); }
+}
+
+@keyframes authOrbTwo {
+  from { transform: translate3d(0, 0, 0) scale(1.05); }
+  to { transform: translate3d(82px, -52px, 0) scale(0.9); }
+}
+
+@keyframes authOrbThree {
+  from { transform: translate3d(-20px, 18px, 0) scale(0.9); }
+  to { transform: translate3d(66px, -36px, 0) scale(1.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-brand-panel,
+  .auth-gradient-orb {
+    animation: none;
+  }
+}
