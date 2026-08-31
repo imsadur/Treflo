@@ -264,43 +264,125 @@
 
 /* Authentication keeps its brand panel constant while the form surface follows
    the user's saved application theme. */
+.dashboard-sidebar--blue-archived {
+  --sidebar: #211f62;
+  --sidebar-foreground: #eef0ff;
+  --sidebar-primary: #c7c9ff;
+  --sidebar-accent: rgba(255, 255, 255, 0.11);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(211, 214, 255, 0.14);
+  --sidebar-ring: #a5b4fc;
+  background: linear-gradient(129.714deg, #1e1b4b 6.173%, #312e81 41.235%, #4c1d95 93.827%);
+  color: var(--sidebar-foreground);
+  isolation: isolate;
+}
+
+.brand-webgl-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dashboard-sidebar--blue-archived > :not(.brand-webgl-canvas) {
+  position: relative;
+  z-index: 1;
+}
+
 .auth-brand-panel {
-  background: linear-gradient(135deg, #171544 0%, #29266f 38%, #4c1d95 72%, #27246f 100%);
-  background-size: 220% 220%;
-  animation: authGradientShift 16s ease-in-out infinite;
+  background: linear-gradient(129.714deg, #1e1b4b 6.173%, #312e81 41.235%, #4c1d95 93.827%);
+  background-size: 100% 100%;
+  isolation: isolate;
+  contain: paint;
+  animation: authGradientDrift 12s ease-in-out infinite alternate;
+}
+
+.auth-brand-panel.webgl-brand-panel {
+  animation: none;
+}
+
+.auth-brand-panel.webgl-brand-panel::before,
+.auth-brand-panel.webgl-brand-panel::after {
+  display: none;
+}
+
+.auth-brand-panel.webgl-brand-panel > .brand-webgl-canvas {
+  z-index: 0;
+}
+
+.auth-brand-panel::before,
+.auth-brand-panel::after {
+  position: absolute;
+  z-index: 0;
+  content: "";
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.auth-brand-panel > .relative {
+  z-index: 1;
+}
+
+.auth-brand-panel > .absolute {
+  z-index: 0;
+}
+
+.auth-brand-panel::before {
+  inset: -38% -26%;
+  background:
+    radial-gradient(ellipse 74% 42% at 30% 18%, rgba(91, 116, 255, 0.24) 0%, transparent 72%),
+    radial-gradient(ellipse 76% 46% at 72% 78%, rgba(135, 71, 230, 0.25) 0%, transparent 72%);
+  filter: blur(54px);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+  animation: authLightFlow 13s ease-in-out infinite alternate;
+}
+
+.auth-brand-panel::after {
+  inset: -48% -30%;
+  background: linear-gradient(180deg, transparent 20%, rgba(121, 117, 255, 0.08) 39%, rgba(174, 105, 255, 0.18) 52%, transparent 72%);
+  filter: blur(58px);
+  mix-blend-mode: screen;
+  opacity: 0.62;
+  transform: translate3d(0, -18%, 0);
+  animation: authSoftWave 11s ease-in-out infinite alternate;
 }
 
 .auth-gradient-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(2px);
-  will-change: transform;
+  filter: blur(46px);
+  opacity: 0.44;
+  will-change: transform, opacity;
 }
 
 .auth-gradient-orb-one {
-  right: -100px;
-  top: -100px;
-  width: 400px;
-  height: 400px;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.34) 0%, transparent 70%);
-  animation: authOrbOne 14s ease-in-out infinite alternate;
+  right: -130px;
+  top: -180px;
+  width: 420px;
+  height: 520px;
+  background: radial-gradient(ellipse, rgba(105, 93, 235, 0.24) 0%, transparent 70%);
+  animation: authOrbOne 13s ease-in-out infinite alternate;
 }
 
 .auth-gradient-orb-two {
-  bottom: -80px;
-  left: -60px;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.25) 0%, transparent 70%);
-  animation: authOrbTwo 18s ease-in-out infinite alternate;
+  bottom: -180px;
+  left: -110px;
+  width: 390px;
+  height: 520px;
+  background: radial-gradient(ellipse, rgba(74, 104, 224, 0.21) 0%, transparent 70%);
+  animation: authOrbTwo 15s ease-in-out infinite alternate;
 }
 
 .auth-gradient-orb-three {
-  left: 30%;
-  top: 45%;
-  width: 220px;
-  height: 220px;
-  background: radial-gradient(circle, rgba(217, 70, 239, 0.17) 0%, transparent 70%);
+  left: 24%;
+  top: 36%;
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, transparent 70%);
   animation: authOrbThree 12s ease-in-out infinite alternate;
 }
 
@@ -351,29 +433,231 @@
   border-color: var(--foreground) !important;
 }
 
-@keyframes authGradientShift {
-  0%, 100% { background-position: 0% 45%; }
-  50% { background-position: 100% 55%; }
+@keyframes authLightFlow {
+  0% { transform: translate3d(0, -15%, 0) scale(1); opacity: 0.62; }
+  100% { transform: translate3d(0, 15%, 0) scale(1.06); opacity: 0.78; }
+}
+
+@keyframes authSoftWave {
+  0% { transform: translate3d(0, -22%, 0) scaleY(0.94); opacity: 0.48; }
+  100% { transform: translate3d(0, 22%, 0) scaleY(1.06); opacity: 0.68; }
+}
+
+@keyframes authGradientDrift {
+  0% { background-position: 50% 0%; }
+  100% { background-position: 50% 100%; }
 }
 
 @keyframes authOrbOne {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-58px, 72px, 0) scale(1.12); }
+  0% { transform: translate3d(0, -42px, 0) scale(1); opacity: 0.3; }
+  100% { transform: translate3d(0, 96px, 0) scale(1.05); opacity: 0.42; }
 }
 
 @keyframes authOrbTwo {
-  from { transform: translate3d(0, 0, 0) scale(1.05); }
-  to { transform: translate3d(82px, -52px, 0) scale(0.9); }
+  0% { transform: translate3d(0, 72px, 0) scale(1.03); opacity: 0.28; }
+  100% { transform: translate3d(0, -86px, 0) scale(0.97); opacity: 0.4; }
 }
 
 @keyframes authOrbThree {
-  from { transform: translate3d(-20px, 18px, 0) scale(0.9); }
-  to { transform: translate3d(66px, -36px, 0) scale(1.18); }
+  0% { transform: translate3d(0, -55px, 0) scale(0.96); opacity: 0.22; }
+  100% { transform: translate3d(0, 68px, 0) scale(1.08); opacity: 0.34; }
+}
+
+.dashboard-daypart {
+  position: relative;
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+}
+
+.dashboard-daypart__halo {
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  border-radius: 999px;
+  animation: dashboardDaypartHalo 4.8s ease-in-out infinite;
+}
+
+.dashboard-daypart--sun {
+  color: #f59e0b;
+}
+
+.dashboard-daypart--sun .dashboard-daypart__halo {
+  background: color-mix(in srgb, #f59e0b 13%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, #f59e0b 16%, transparent);
+}
+
+.dashboard-daypart--sun > svg {
+  animation: dashboardSunTurn 18s linear infinite;
+}
+
+.dashboard-daypart--moon {
+  color: #6366f1;
+}
+
+.dashboard-daypart--moon .dashboard-daypart__halo {
+  background: color-mix(in srgb, #6366f1 11%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, #6366f1 15%, transparent);
+}
+
+.dashboard-daypart--moon > svg {
+  animation: dashboardMoonFloat 5.5s ease-in-out infinite;
+}
+
+.dashboard-ambient {
+  position: relative;
+  isolation: isolate;
+}
+
+.dashboard-ambient::before,
+.dashboard-ambient::after {
+  position: absolute;
+  z-index: 0;
+  right: -12%;
+  top: -24%;
+  width: min(54vw, 760px);
+  height: min(82vh, 900px);
+  border-radius: 58% 42% 66% 34% / 28% 64% 36% 72%;
+  content: "";
+  pointer-events: none;
+  filter: blur(48px);
+  opacity: 0.2;
+  transform: translate3d(0, 0, 0) rotate(-32deg) scale(1);
+  transform-origin: 64% 30%;
+  will-change: transform, opacity;
+}
+
+.dashboard-ambient::before {
+  background:
+    radial-gradient(ellipse at 62% 28%, color-mix(in srgb, #6366f1 12%, transparent) 0%, color-mix(in srgb, #6366f1 5%, transparent) 34%, transparent 68%),
+    linear-gradient(145deg, transparent 16%, color-mix(in srgb, #4f46e5 6%, transparent) 46%, transparent 78%);
+  animation: dashboardFeatherPrimary 26s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+.dashboard-ambient::after {
+  right: 2%;
+  top: 2%;
+  width: min(34vw, 480px);
+  height: min(62vh, 660px);
+  background:
+    radial-gradient(ellipse at 58% 24%, color-mix(in srgb, #8b5cf6 10%, transparent) 0%, color-mix(in srgb, #7c3aed 4%, transparent) 38%, transparent 70%),
+    linear-gradient(150deg, transparent 18%, color-mix(in srgb, #8b5cf6 5%, transparent) 48%, transparent 80%);
+  opacity: 0.15;
+  animation: dashboardFeatherSecondary 32s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+.dashboard-ambient__content {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes dashboardSunTurn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dashboardMoonFloat {
+  0%, 100% { transform: translate3d(0, 1px, 0) rotate(-3deg); }
+  50% { transform: translate3d(0, -3px, 0) rotate(3deg); }
+}
+
+@keyframes dashboardDaypartHalo {
+  0%, 100% { transform: scale(0.92); opacity: 0.68; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes dashboardFeatherPrimary {
+  0% { transform: translate3d(5%, -4%, 0) rotate(-36deg) scale(0.98); opacity: 0.14; }
+  100% { transform: translate3d(-15%, 22%, 0) rotate(-22deg) scale(1.05); opacity: 0.23; }
+}
+
+@keyframes dashboardFeatherSecondary {
+  0% { transform: translate3d(8%, -6%, 0) rotate(-28deg) scale(0.95); opacity: 0.1; }
+  100% { transform: translate3d(-18%, 26%, 0) rotate(-12deg) scale(1.03); opacity: 0.18; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .auth-brand-panel,
+  .auth-brand-panel::before,
+  .auth-brand-panel::after,
   .auth-gradient-orb {
     animation: none;
   }
+
+  .dashboard-daypart__halo,
+  .dashboard-daypart > svg,
+  .dashboard-ambient::before,
+  .dashboard-ambient::after {
+    animation: none;
+  }
+
+  .auth-brand-panel {
+    background-position: 50% 50%;
+  }
+
+  .auth-brand-panel::before,
+  .auth-brand-panel::after,
+  .auth-gradient-orb {
+    will-change: auto;
+  }
+}
+
+/* Product-wide responsive behaviour. Desktop tables keep their native layout;
+   narrow screens scroll the table region instead of compressing data columns. */
+@media (max-width: 639px) {
+  .treflo-app .app-page-content {
+    min-width: 0;
+  }
+
+  .treflo-app .app-page-content table {
+    min-width: 680px;
+  }
+
+  .treflo-app .app-page-content .overflow-hidden:has(> table) {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .treflo-app .app-page-content input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .treflo-app .app-page-content select,
+  .treflo-app .app-page-content textarea {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .treflo-app [role="tablist"] > button,
+  .treflo-app .app-page-content button[aria-pressed] {
+    min-height: 44px;
+  }
+
+  .treflo-app .app-page-content th,
+  .treflo-app .app-page-content td {
+    white-space: nowrap;
+  }
+}
+
+/* Dashboard cards use surface contrast instead of an outer stroke. Internal
+   table dividers and status-control borders remain intact. */
+.dashboard-borderless .bg-card {
+  border-color: transparent !important;
+}
+
+/* Product typography hierarchy: customer-facing labels use sentence case;
+   tables keep a compact but readable shared header treatment. */
+.treflo-app .uppercase {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 500;
+}
+
+.treflo-app th {
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
 }

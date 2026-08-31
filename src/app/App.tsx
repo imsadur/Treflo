@@ -19,7 +19,7 @@ import {
   Zap, Package, Star, Archive, WalletCards,
   ArrowDownToLine, Bot, Send, Trash2, Upload, Server,
   Network, Webhook, AlertCircle, Check, ArrowLeft, ArrowUpDown,
-  PanelRightOpen,
+  Menu, PanelRightOpen, Sun, Moon,
 } from "lucide-react";
 import trefloPayDarkLogo from "../../trefloPayLogo.svg";
 import trefloPayLightLogo from "../../trefloPayLogo_LM.svg";
@@ -145,21 +145,32 @@ const NAV_GROUPS: Array<{ label?: string; items: Array<NavLeaf | NavParent> }> =
 // MOCK DATA
 // ─────────────────────────────────────────────────────────────────────────────
 
-function genSpark(base: number, drift: number, noise: number) {
-  return Array.from({ length: 10 }, (_, i) =>
-    Math.max(0, base + drift * i + (Math.random() - 0.5) * noise)
-  );
-}
+type OverviewRange = "Daily" | "Weekly" | "Monthly";
+type ComparisonRange = "Last week" | "Last month" | "Last year";
+type OverviewMetric = {
+  id: string;
+  label: string;
+  Icon: typeof BarChart3;
+  format: "currencyCr" | "count" | "percent";
+  changeMode: "percent" | "points";
+  favorable: "higher" | "lower";
+  values: Record<OverviewRange, number | null>;
+  changes: Record<ComparisonRange, number>;
+};
 
-const KPI_CARDS = [
-  { id: "balance",     label: "Available Balance",    value: "₹12,45,250", trend: +8.4,  positive: true,  Icon: Wallet,       iconColor: "text-indigo-400",  iconBg: "bg-indigo-500/10",  comparison: "vs ₹11,48,200 yesterday",  spark: genSpark(80, 3,   15) },
-  { id: "collection",  label: "Today's Collection",   value: "₹4,56,000",  trend: +23.1, positive: true,  Icon: TrendingUp,   iconColor: "text-emerald-400", iconBg: "bg-emerald-500/10", comparison: "vs ₹3,70,500 yesterday",   spark: genSpark(60, 6,   20) },
-  { id: "gpv",         label: "Gross Payment Volume", value: "₹8.2 Cr",    trend: +11.2, positive: true,  Icon: BarChart3,    iconColor: "text-violet-400",  iconBg: "bg-violet-500/10",  comparison: "vs ₹7.4 Cr prior period",  spark: genSpark(70, 4,   18) },
-  { id: "revenue",     label: "Revenue",              value: "₹12.4 L",    trend: +6.8,  positive: true,  Icon: IndianRupee,  iconColor: "text-amber-400",   iconBg: "bg-amber-500/10",   comparison: "vs ₹11.6 L last month",    spark: genSpark(65, 2.5, 12) },
-  { id: "settlements", label: "Total Settlements",    value: "₹7.8 Cr",    trend: +9.3,  positive: true,  Icon: CheckCircle2, iconColor: "text-emerald-400", iconBg: "bg-emerald-500/10", comparison: "vs ₹7.1 Cr last month",    spark: genSpark(75, 3.8, 14) },
-  { id: "pending",     label: "Pending Settlements",  value: "₹22 L",      trend: -4.1,  positive: false, Icon: Clock,        iconColor: "text-amber-400",   iconBg: "bg-amber-500/10",   comparison: "vs ₹22.9 L yesterday",     spark: genSpark(90, -2,  16) },
-  { id: "success",     label: "Successful Payments",  value: "98.8%",       trend: +0.4,  positive: true,  Icon: ShieldCheck,  iconColor: "text-emerald-400", iconBg: "bg-emerald-500/10", comparison: "vs 98.4% yesterday",       spark: genSpark(88, 0.5,  4) },
-  { id: "refunds",     label: "Refund Amount",        value: "₹3.2 L",      trend: -12.5, positive: false, Icon: RotateCcw,    iconColor: "text-rose-400",    iconBg: "bg-rose-500/10",    comparison: "vs ₹3.66 L last month",    spark: genSpark(85, -3,  18) },
+const OVERVIEW_METRICS: OverviewMetric[] = [
+  { id:"gpv", label:"Gross payment volume", Icon:BarChart3, format:"currencyCr", changeMode:"percent", favorable:"higher", values:{Daily:8.2,Weekly:49.8,Monthly:211.4}, changes:{"Last week":11.2,"Last month":14.6,"Last year":32.4} },
+  { id:"transactions", label:"Payment transactions", Icon:ArrowLeftRight, format:"count", changeMode:"percent", favorable:"higher", values:{Daily:24682,Weekly:151406,Monthly:628940}, changes:{"Last week":7.6,"Last month":12.3,"Last year":28.7} },
+  { id:"success", label:"Successful payments", Icon:ShieldCheck, format:"percent", changeMode:"points", favorable:"higher", values:{Daily:98.8,Weekly:98.6,Monthly:98.4}, changes:{"Last week":0.4,"Last month":0.6,"Last year":1.2} },
+  { id:"refund-rate", label:"Refund rate", Icon:RotateCcw, format:"percent", changeMode:"points", favorable:"lower", values:{Daily:1.6,Weekly:1.7,Monthly:1.8}, changes:{"Last week":-0.3,"Last month":-0.5,"Last year":-0.8} },
+  { id:"settled", label:"Settled amount", Icon:CheckCircle2, format:"currencyCr", changeMode:"percent", favorable:"higher", values:{Daily:7.8,Weekly:46.3,Monthly:196.8}, changes:{"Last week":9.3,"Last month":12.8,"Last year":29.6} },
+  { id:"pending-settlements", label:"Pending settlements", Icon:Clock, format:"currencyCr", changeMode:"percent", favorable:"lower", values:{Daily:0.22,Weekly:0.64,Monthly:1.18}, changes:{"Last week":-4.1,"Last month":-8.6,"Last year":-18.2} },
+];
+
+const WALLET_METRIC_CARDS = [
+  { id: "wallet-loaded", label: "This month loaded", value: 1850000 as number | null, badge: "12.4%", direction: "up", tone: "success", Icon: ArrowDownToLine, comparison: "vs ₹16,45,000 last month" },
+  { id: "wallet-spent", label: "This month spent", value: 416300 as number | null, badge: "8.1%", direction: "down", tone: "info", Icon: WalletCards, comparison: "vs ₹4,53,000 last month" },
+  { id: "wallet-settlement", label: "Next settlement", value: 84392 as number | null, badge: "Scheduled", direction: "none", tone: "info", Icon: Clock, comparison: "Expected 1 Sep · HDFC •••• 4821" },
 ];
 
 const REVENUE_DATA = [
@@ -333,23 +344,6 @@ function fmtINR(n: number) { return "₹" + n.toLocaleString("en-IN"); }
 // SHARED MICRO-COMPONENTS
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Sparkline({ data, positive, id }: { data: number[]; positive: boolean; id: string }) {
-  const color = positive ? "#10B981" : "#F43F5E";
-  return (
-    <ResponsiveContainer width="100%" height={36}>
-      <AreaChart data={data.map(v => ({ v }))} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
-        <defs>
-          <linearGradient id={`sp-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%"   stopColor={color} stopOpacity={0.25} />
-            <stop offset="100%" stopColor={color} stopOpacity={0}    />
-          </linearGradient>
-        </defs>
-        <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.5} fill={`url(#sp-${id})`} dot={false} />
-      </AreaChart>
-    </ResponsiveContainer>
-  );
-}
-
 function TxStatus({ status }: { status: string }) {
   const m: Record<string, string> = {
     success:  "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
@@ -421,16 +415,16 @@ function PageLayout({ title, subtitle, actions, children, onBack }: {
 }) {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="flex items-center justify-between border-b border-border bg-background px-6 py-4 lg:px-8">
+      <div className="flex flex-col items-start justify-between gap-3 border-b border-border bg-background px-4 py-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
         <div className="flex items-center gap-2.5">
           {onBack && <button onClick={onBack} aria-label="Back to reports" className="w-8 h-8 -ml-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted flex items-center justify-center transition-colors"><ArrowLeft size={18}/></button>}
           <div><h1 className="text-[20px] font-semibold leading-tight text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>{title}</h1>
           {subtitle && <p className="mt-1 text-[12px] text-muted-foreground">{subtitle}</p>}
           </div>
         </div>
-        <div className="flex items-center gap-2">{actions}</div>
+        {actions && <div className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 sm:w-auto sm:overflow-visible sm:pb-0">{actions}</div>}
       </div>
-      <div className="flex-1 space-y-6 overflow-y-auto bg-background p-6 lg:p-8" style={{ scrollbarWidth: "thin" }}>
+      <div className="app-page-content flex-1 space-y-4 overflow-y-auto bg-background p-4 sm:space-y-5 sm:p-6 lg:space-y-6 lg:p-8" style={{ scrollbarWidth: "thin" }}>
         {children}
       </div>
     </div>
@@ -445,7 +439,7 @@ function Btn({ children, variant = "primary", onClick, size = "md", disabled }: 
   disabled?: boolean;
 }) {
   const base = "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
-  const sz = size === "sm" ? "h-8 px-3 text-[11px]" : "h-9 px-4 text-[12px]";
+  const sz = size === "sm" ? "h-11 px-3 text-[12px] sm:h-8 sm:text-[11px]" : "h-11 px-4 text-[12px] sm:h-9";
   const v = {
     primary:   "bg-indigo-500 text-white hover:bg-indigo-400 shadow-sm",
     secondary: "bg-card text-foreground border border-border hover:border-border/80",
@@ -453,6 +447,31 @@ function Btn({ children, variant = "primary", onClick, size = "md", disabled }: 
     danger:    "bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500/20",
   }[variant];
   return <button onClick={onClick} disabled={disabled} className={`${base} ${sz} ${v}`}>{children}</button>;
+}
+
+function MobileBottomSheet({ open, title, onClose, children }: {
+  open: boolean; title: string; onClose: () => void; children: React.ReactNode;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[90] sm:hidden" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]"/>
+      <div className="absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto rounded-t-[24px] border border-border bg-card shadow-2xl">
+        <div className="sticky top-0 z-10 border-b border-border bg-card px-4 pb-3 pt-2">
+          <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-muted-foreground/30"/>
+          <div className="flex min-h-11 items-center justify-between">
+            <p className="text-[16px] font-semibold text-foreground">{title}</p>
+            <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Close ${title}`}><X size={18}/></button>
+          </div>
+        </div>
+        <div className="p-4 pb-[max(20px,env(safe-area-inset-bottom))]">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function MobileTableHint() {
+  return <p className="border-b border-border bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground sm:hidden">Swipe horizontally to view all columns</p>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -463,7 +482,8 @@ function DataTable({ cols, rows }: { cols: string[]; rows: React.ReactNode[][] }
   return (
     <div className="bg-card border border-border rounded-2xl overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full">
+        <MobileTableHint />
+        <table className="w-full min-w-[680px]">
           <thead>
             <tr className="border-b border-border bg-muted/40">
               {cols.map(c => (
@@ -511,25 +531,82 @@ function ChartTip({ active, payload, label }: { active?: boolean; payload?: { va
 // KPI CARD
 // ─────────────────────────────────────────────────────────────────────────────
 
-function KPICard({ id, label, value, trend, positive, Icon, iconColor, iconBg, comparison, spark }: typeof KPI_CARDS[number]) {
+function formatOverviewMetric(metric: OverviewMetric, value: number) {
+  if (metric.format === "count") return Math.round(value).toLocaleString("en-IN");
+  if (metric.format === "percent") return `${value.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  return `₹${value.toLocaleString("en-IN", { minimumFractionDigits: value % 1 ? 1 : 0, maximumFractionDigits: 2 })} Cr`;
+}
+
+function KPICard({ metric, range, comparisonRange }: { metric: OverviewMetric; range: OverviewRange; comparisonRange: ComparisonRange }) {
+  const current = metric.values[range];
+  const change = metric.changes[comparisonRange];
+  const unavailable = current === null;
+  const empty = current === 0;
+  const baseline = unavailable || empty ? null : metric.changeMode === "points" ? current - change : current / (1 + change / 100);
+  const favorable = metric.favorable === "higher" ? change >= 0 : change <= 0;
+  const Icon = metric.Icon;
   return (
-    <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3 hover:shadow-md hover:border-indigo-500/20 transition-all cursor-default group">
+    <div className="group flex min-h-[168px] cursor-default flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5">
       <div className="flex items-start justify-between">
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${iconBg} group-hover:scale-105 transition-transform`}>
-          <Icon size={16} className={iconColor} />
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 transition-transform group-hover:scale-105">
+          <Icon size={16} className="text-violet-500" />
         </div>
-        <div className={`flex items-center gap-0.5 text-[12px] font-bold px-2 py-0.5 rounded-lg ${positive ? "text-emerald-500 bg-emerald-500/10" : "text-rose-500 bg-rose-500/10"}`}>
-          {positive ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
-          {Math.abs(trend)}%
-        </div>
+        {unavailable ? <div className="flex items-center gap-1 rounded-lg bg-muted px-2 py-0.5 text-[12px] font-medium text-muted-foreground"><AlertCircle size={12}/>Unavailable</div> : empty ? <div className="rounded-lg bg-muted px-2 py-0.5 text-[12px] font-medium text-muted-foreground">No change</div> : <div className={`flex items-center gap-0.5 rounded-lg px-2 py-0.5 text-[12px] font-semibold ${favorable ? "bg-emerald-500/10 text-emerald-500" : "bg-rose-500/10 text-rose-500"}`}>
+          {change >= 0 ? <ArrowUpRight size={12}/> : <ArrowDownRight size={12}/>} {Math.abs(change)}{metric.changeMode === "points" ? " pp" : "%"}
+        </div>}
       </div>
       <div>
-        <p className="text-[22px] font-bold text-foreground leading-none mb-1" style={{ fontFamily: "'Geist',sans-serif" }}>{value}</p>
-        <p className="text-[11px] text-muted-foreground">{label}</p>
+        <p className={`mb-1.5 text-[22px] font-bold leading-none ${unavailable ? "text-muted-foreground" : "text-foreground"}`} style={{ fontFamily: "'Geist',sans-serif" }}>{unavailable ? "—" : formatOverviewMetric(metric, current)}</p>
+        <p className="text-[13px] font-medium text-foreground">{metric.label}</p>
       </div>
-      <p className="text-[11px] text-muted-foreground border-t border-border pt-2.5">{comparison}</p>
-      <div className="-mx-1 -mb-1"><Sparkline data={spark} positive={positive} id={id} /></div>
+      <p className="mt-auto border-t border-border pt-2.5 text-[12px] text-muted-foreground">{unavailable ? "Data is temporarily unavailable" : empty ? "No activity in this period" : `vs ${formatOverviewMetric(metric, baseline)} ${comparisonRange.toLowerCase()}`}</p>
     </div>
+  );
+}
+
+function EmptyMetricCard({ label, value, Icon, unavailable = false }: { label: string; value: string; Icon: typeof BarChart3; unavailable?: boolean }) {
+  return <div className="flex min-h-[156px] flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+    <div className="flex items-start justify-between"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500"><Icon size={16}/></span><span className="rounded-lg bg-muted px-2 py-0.5 text-[12px] font-medium text-muted-foreground">{unavailable ? "Unavailable" : "No activity"}</span></div>
+    <div><p className={`text-[22px] font-bold leading-none ${unavailable ? "text-muted-foreground" : "text-foreground"}`}>{value}</p><p className="mt-1.5 text-[13px] font-medium text-foreground">{label}</p></div>
+    <p className="mt-auto border-t border-border pt-2.5 text-[12px] text-muted-foreground">{unavailable ? "Available after your first payment" : "No activity in this period"}</p>
+  </div>;
+}
+
+function MiniVolumeBars({ current, previous, accent }: { current: number; previous: number; accent: "emerald" | "violet" }) {
+  const maximum = Math.max(current, previous, 1);
+  const heightFor = (value: number) => value === 0 ? 6 : Math.max(12, Math.round((value / maximum) * 52));
+  const formatValue = (value: number) => `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const bars = [
+    { label: "Previous month", value: previous, className: "bg-muted-foreground/20" },
+    { label: "Current period", value: current, className: accent === "emerald" ? "bg-emerald-500" : "bg-violet-600" },
+  ];
+
+  return (
+    <div className="flex h-[58px] shrink-0 items-end gap-1.5" role="img" aria-label={`Current volume ${formatValue(current)}, previous month ${formatValue(previous)}`}>
+      {bars.map(bar => (
+        <span key={bar.label} title={`${bar.label}: ${formatValue(bar.value)}`} className="group/volume relative flex h-[58px] w-6 items-end">
+          <span className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-[10px] font-medium text-background shadow-lg group-hover/volume:block">{bar.label}: {formatValue(bar.value)}</span>
+          <span className={`block w-6 origin-bottom rounded-[4px] transition-[height,transform,opacity] duration-500 ease-out group-hover/volume:scale-x-105 ${bar.className}`} style={{ height: `${heightFor(bar.value)}px` }}/>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function DaypartIllustration() {
+  const [hour, setHour] = useState(() => new Date().getHours());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setHour(new Date().getHours()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const evening = hour >= 18 || hour < 6;
+  return (
+    <span className={`dashboard-daypart ${evening ? "dashboard-daypart--moon" : "dashboard-daypart--sun"}`} role="img" aria-label={evening ? "Evening" : "Daytime"}>
+      <span className="dashboard-daypart__halo"/>
+      {evening ? <Moon size={27} strokeWidth={1.8}/> : <Sun size={29} strokeWidth={1.7}/>}
+    </span>
   );
 }
 
@@ -554,7 +631,7 @@ function DashboardTransactionWidget({ onViewAll }: { onViewAll?: (tab: Dashboard
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between px-0.5">
-        <p className="text-[15px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Recent Transactions</p>
+        <p className="text-[22px] font-semibold leading-7 text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Recent Transactions</p>
         <button
           onClick={() => onViewAll?.(tab)}
           className="text-[12px] font-semibold text-indigo-500 hover:text-indigo-400 flex items-center gap-1 transition-colors"
@@ -585,6 +662,7 @@ function DashboardTransactionWidget({ onViewAll }: { onViewAll?: (tab: Dashboard
         </div>
 
         {/* Table */}
+        <MobileTableHint />
         <div className="overflow-x-auto">
           <table className="w-full" style={{minWidth:780}}>
             <thead>
@@ -627,35 +705,39 @@ function DashboardTransactionWidget({ onViewAll }: { onViewAll?: (tab: Dashboard
 function TransactionTableWidget({ limit }: { limit?: number }) {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [sortOrder, setSortOrder] = useState<"newest" | "amount-high" | "amount-low">("newest");
   const { isDark } = useTheme();
 
-  const filtered = TRANSACTIONS
+  const filtered = [...TRANSACTIONS]
     .filter(t => statusFilter === "all" || t.status === statusFilter)
     .filter(t => !search || t.customer.toLowerCase().includes(search.toLowerCase()) || t.id.includes(search))
+    .sort((a, b) => sortOrder === "amount-high" ? b.amount - a.amount : sortOrder === "amount-low" ? a.amount - b.amount : 0)
     .slice(0, limit);
 
   const counts = { all: TRANSACTIONS.length, success: 8, pending: 2, failed: 1, refunded: 1 };
 
   return (
     <div className="bg-card border border-border rounded-2xl overflow-hidden">
-      <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+      <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <p className="text-[15px] font-bold text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>Recent Transactions</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">Showing {filtered.length} of {TRANSACTIONS.length} · Updated just now</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           {!limit && (
-            <div className="relative">
+            <div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none">
               <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
               <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search…"
-                className="pl-8 pr-3 py-1.5 bg-muted border border-border rounded-lg text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 w-44"
+                className="h-11 w-full rounded-xl border border-border bg-muted pl-9 pr-3 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-foreground/60 focus:outline-none sm:h-8 sm:w-44 sm:text-[12px]"
               />
             </div>
           )}
-          <div className={`flex items-center gap-0.5 p-1 rounded-xl border border-border ${isDark ? "bg-white/[0.03]" : "bg-muted/40"}`}>
+          <button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-3 text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button>
+          <div className={`hidden items-center gap-0.5 rounded-xl border border-border p-1 sm:flex ${isDark ? "bg-white/[0.03]" : "bg-muted/40"}`}>
             {(["all","success","pending","failed","refunded"] as const).map(s => (
               <button
                 key={s}
@@ -667,10 +749,11 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
               </button>
             ))}
           </div>
-          <Btn variant="secondary" size="sm"><Download size={12} />Export</Btn>
+          <span className="hidden sm:inline-flex"><Btn variant="secondary" size="sm"><Download size={12} />Export</Btn></span>
         </div>
       </div>
       <div className="overflow-x-auto">
+        <MobileTableHint />
         <table className="w-full" style={{ minWidth: 960 }}>
           <thead>
             <tr className="border-b border-border bg-muted/30">
@@ -711,10 +794,25 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between px-6 py-3.5 border-t border-border bg-muted/20">
+      <div className="flex items-center justify-between gap-3 border-t border-border bg-muted/20 px-4 py-3.5 sm:px-6">
         <p className="text-[12px] text-muted-foreground">Showing <span className="text-foreground font-medium">{filtered.length}</span> of <span className="text-foreground font-medium">1,247</span> transactions</p>
         {limit && <button className="text-[12px] text-indigo-500 hover:text-indigo-400 font-semibold flex items-center gap-1">View all <ChevronRight size={12} /></button>}
       </div>
+      <MobileBottomSheet open={mobileFiltersOpen} title="Filter and sort" onClose={() => setMobileFiltersOpen(false)}>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Status</p>
+          <div className="mt-2 space-y-1">
+            {(["all","success","pending","failed","refunded"] as const).map(option => <button key={option} type="button" onClick={() => setStatusFilter(option)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[14px] capitalize ${statusFilter === option ? "bg-indigo-500/10 font-semibold text-indigo-500" : "text-foreground hover:bg-muted"}`}><span>{option === "all" ? "All transactions" : option}</span><span className="text-[12px] text-muted-foreground">{counts[option]}</span></button>)}
+          </div>
+        </div>
+        <div className="mt-5 border-t border-border pt-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Sort by</p>
+          <div className="mt-2 space-y-1">
+            {([['newest','Newest first'],['amount-high','Amount: high to low'],['amount-low','Amount: low to high']] as const).map(([value,label]) => <button key={value} type="button" onClick={() => setSortOrder(value)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[14px] ${sortOrder === value ? "bg-indigo-500/10 font-semibold text-indigo-500" : "text-foreground hover:bg-muted"}`}>{label}{sortOrder === value && <Check size={16}/>}</button>)}
+          </div>
+        </div>
+        <button type="button" onClick={() => setMobileFiltersOpen(false)} className="mt-6 h-12 w-full rounded-xl bg-indigo-500 text-[14px] font-semibold text-white">Show {filtered.length} results</button>
+      </MobileBottomSheet>
     </div>
   );
 }
@@ -841,7 +939,7 @@ function LegacyWalletPage() {
           - Pending Loads: requires attention — money in transit
           - This Month net: derived insight — highlighted inline in spent card
         */}
-        <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {/* Total Spent — PRIMARY, most actionable */}
           <div className="col-span-1 bg-card border border-border rounded-2xl p-5 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-24 h-24 rounded-full opacity-10" style={{ background:"radial-gradient(circle, #ef4444, transparent)", transform:"translate(30%,-30%)" }}/>
@@ -1041,103 +1139,108 @@ function LegacyWalletPage() {
 }
 
 function DashboardPage({ onViewAllTransactions, isInitialAccount = false, kycStatus = "pending", onCompleteKyc }: { onViewAllTransactions: (tab: DashboardTransactionTab) => void; isInitialAccount?: boolean; kycStatus?: KycStatus; onCompleteKyc?: () => void }) {
+  const [overviewRange, setOverviewRange] = useState<OverviewRange>("Daily");
+  const [comparisonRange, setComparisonRange] = useState<ComparisonRange>("Last month");
   if (isInitialAccount) {
     const showKycNudge = kycStatus !== "completed";
     return (
-      <div className="flex-1 overflow-y-auto bg-background px-5 py-7 sm:px-8">
+      <div className="dashboard-borderless flex-1 overflow-y-auto bg-background px-5 py-7 sm:px-8">
         <div className="mx-auto max-w-[1180px] space-y-6">
           <div><h2 className="text-[22px] font-bold text-foreground">Welcome to Treflo Pay</h2><p className="mt-1 text-[12px] text-muted-foreground">Your workspace is ready. Start by completing account setup.</p></div>
           {showKycNudge && <div className={`flex flex-col gap-5 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between ${kycStatus === "failed" ? "border-rose-500/25 bg-rose-500/5" : "border-amber-500/25 bg-amber-500/5"}`}>
             <div className="flex items-start gap-3"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${kycStatus === "failed" ? "bg-rose-500/10 text-rose-500" : "bg-amber-500/10 text-amber-500"}`}><ShieldCheck size={18}/></span><div><h3 className="text-[15px] font-bold text-foreground">Complete your KYC verification</h3><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Complete your KYC verification to finish setting up your business account.</p>{kycStatus !== "pending" && <span className="mt-2 inline-flex rounded-lg bg-background/80 px-2 py-1 text-[10px] font-semibold capitalize text-muted-foreground">{kycStatus.replace("_", " ")}</span>}</div></div>
             <button type="button" onClick={onCompleteKyc} className="h-10 shrink-0 rounded-xl bg-indigo-500 px-5 text-[12px] font-bold text-white hover:bg-indigo-400">Complete KYC</button>
           </div>}
-          <div className="grid gap-4 sm:grid-cols-3">{[["Total collections","₹0"],["Available balance","₹0"],["Transactions","0"]].map(([label,value]) => <div key={label} className="rounded-2xl border border-border bg-card p-5"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-2 text-[24px] font-bold text-foreground">{value}</p><p className="mt-1 text-[10px] text-muted-foreground">No activity yet</p></div>)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <EmptyMetricCard label="Total collections" value="₹0" Icon={ArrowDownCircle}/>
+            <EmptyMetricCard label="Available balance" value="₹0" Icon={Wallet}/>
+            <EmptyMetricCard label="Transactions" value="0" Icon={ArrowLeftRight}/>
+            <EmptyMetricCard label="Settlements" value="—" Icon={Clock} unavailable/>
+          </div>
           <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 text-center"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Activity size={18}/></span><h3 className="mt-4 text-[14px] font-bold text-foreground">Your dashboard is ready</h3><p className="mt-1 max-w-sm text-[11px] leading-5 text-muted-foreground">Payment, payout, settlement, and wallet activity will appear here after your first transaction.</p></div>
         </div>
       </div>
     );
   }
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-background">
-      <div className="flex-1 overflow-y-auto px-8 py-7 space-y-7" style={{ scrollbarWidth: "thin" }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <h2 className="text-[22px] font-bold text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>Today </h2>
+    <div className="dashboard-ambient dashboard-borderless flex flex-1 flex-col overflow-hidden bg-background">
+      <div className="dashboard-ambient__content flex-1 space-y-12 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7" style={{ scrollbarWidth: "thin" }}>
+        <section aria-labelledby="dashboard-today-heading">
+          <div className="flex items-center justify-between gap-5 border-b border-border pb-3">
+            <div>
+              <h2 id="dashboard-today-heading" className="text-[22px] font-semibold leading-7 text-foreground">Today</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">Welcome back, Ardour</p>
             </div>
-            <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-1.5"><span className="text-[12px] text-muted-foreground">Welcome back, Ardour</span></div>
-   
-            </div>
+            <DaypartIllustration/>
           </div>
-        </div>
-        
-      
 
-          {/* Row 1 — Today: Volume + Balance as hero cards + 2 mini stat pills */}
-          <div>
-            <div className="grid grid-cols-2 gap-4">
-              {KPI_CARDS.filter(c => c.id === "collection" || c.id === "balance").map(c => (
-                <div key={c.id} className="bg-card border border-border rounded-2xl p-5 flex items-center gap-5 hover:shadow-sm hover:border-indigo-500/20 transition-all">
-                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ${c.iconBg}`}>
-                    <c.Icon size={20} className={c.iconColor} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] text-muted-foreground mb-0.5">{c.label}</p>
-                    <p className="text-[26px] font-bold text-foreground leading-none" style={{ fontFamily: "'Geist',sans-serif" }}>{c.value}</p>
-                    <p className="text-[11px] text-muted-foreground mt-1">{c.comparison}</p>
-                  </div>
-                  <div className={`flex items-center gap-0.5 text-[12px] font-bold px-2.5 py-1 rounded-xl flex-shrink-0 ${c.positive ? "text-emerald-500 bg-emerald-500/10" : "text-rose-500 bg-rose-500/10"}`}>
-                    {c.positive ? <ArrowUpRight size={13}/> : <ArrowDownRight size={13}/>}
-                    {Math.abs(c.trend)}%
-                  </div>
+          <div className="grid gap-8 pt-7 lg:grid-cols-[minmax(0,2fr)_minmax(240px,1fr)] lg:gap-12">
+            <div className="space-y-8">
+              <div>
+                <p className="text-[13px] text-foreground">Available Balance</p>
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  <p className="text-[26px] font-bold leading-8 text-foreground tabular-nums">₹24,340<span className="font-normal">.00</span></p>
+                  <span className="inline-flex items-center gap-0.5 rounded-lg bg-emerald-500/10 px-2 py-0.5 text-[12px] font-bold text-emerald-500"><ArrowUpRight size={12}/>11.2%</span>
                 </div>
-              ))}
-            </div>
-
-            {/* Mini stat row — below hero cards */}
-            <div className="grid grid-cols-2 gap-4 mt-3">
-              {/* Today so far */}
-              <div className="bg-card border border-border rounded-xl px-4 py-3 flex items-center gap-4">
-                <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center flex-shrink-0">
-                  <Activity size={15} className="text-indigo-500"/>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Today so far</p>
-                  <p className="text-[15px] font-bold text-foreground leading-none" style={{fontFamily:"'Geist',sans-serif"}}>234 transactions</p>
-                </div>
-                <p className="text-[12px] font-semibold text-emerald-500 flex items-center gap-0.5 flex-shrink-0"><ArrowUpRight size={12}/>₹4.56L collected</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">12:34 PM</p>
               </div>
-              {/* Active now */}
-              <div className="bg-card border border-border rounded-xl px-4 py-3 flex items-center gap-4">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center flex-shrink-0">
-                  <Clock size={15} className="text-amber-500"/>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Active now</p>
-                  <p className="text-[15px] font-bold text-foreground leading-none" style={{fontFamily:"'Geist',sans-serif"}}>18 pending</p>
-                </div>
-                <p className="text-[12px] text-muted-foreground flex-shrink-0">Awaiting settlement</p>
+
+              <div>
+                <p className="text-[13px] text-muted-foreground">Daily limit</p>
+                <p className="mt-1 text-[16px] font-semibold text-foreground tabular-nums">₹10,000.00</p>
+                <div className="mt-3 h-0.5 overflow-hidden rounded-full bg-border"><div className="h-full w-[33.4%] rounded-full bg-indigo-500"/></div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]"><span className="text-muted-foreground">Limit used:</span><span className="text-foreground">₹3,000.00</span><span className="rounded bg-emerald-500/10 px-1 py-0.5 font-medium text-emerald-500">33.4%</span></div>
               </div>
             </div>
-          </div>
 
-          {/* Row 2 — 3×2 grid of remaining 6 metrics */}
-          <div>
-              <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-[14px] font-bold text-foreground" style={{ fontFamily: "'Geist',sans-serif" }}>Key Metrics</p>
-            <p className="text-[11px] text-muted-foreground">Last 30 days · vs previous period</p>
-          </div>
-            <div className="grid grid-cols-3 gap-4">
-              {KPI_CARDS.filter(c => c.id !== "collection" && c.id !== "balance").map(c => (
-                <KPICard key={c.id} {...c} />
-              ))}
+            <div className="grid grid-cols-2 gap-5 sm:gap-8 lg:grid-cols-1 lg:gap-8">
+              {([
+                { label: "Payin", value: "₹550.00", current: 550, previous: 345, comparison: "vs ₹345.0 last month", tab: "payin" as const, accent: "emerald" as const },
+                { label: "Payouts", value: "₹0.00", current: 0, previous: 0, comparison: "vs ₹0.0 last month", tab: "payout" as const, accent: "violet" as const },
+              ]).map(item => <button type="button" key={item.label} onClick={() => onViewAllTransactions(item.tab)} className="group flex min-w-0 items-end gap-4 rounded-lg text-left outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-indigo-500/40 sm:px-2 sm:py-1">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] font-medium text-foreground">{item.label}</span>
+                  <span className="mt-2 block text-[22px] font-semibold leading-7 text-foreground tabular-nums">{item.value}</span>
+                  <span className="mt-1 block truncate text-[13px] text-muted-foreground">{item.comparison}</span>
+                </span>
+                <MiniVolumeBars current={item.current} previous={item.previous} accent={item.accent}/>
+              </button>)}
             </div>
           </div>
-        </div>
-        <DashboardTransactionWidget onViewAll={onViewAllTransactions} />
-        <div className="h-2" />
+        </section>
+
+        <section className="space-y-4" aria-labelledby="dashboard-overview-heading">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 id="dashboard-overview-heading" className="text-[22px] font-semibold leading-7 text-foreground">Your overview</h2>
+              <p className="mt-2 text-[12px] text-muted-foreground">Updated a few moments ago</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <span className="mr-1 text-muted-foreground">Date range</span>
+              <label className="relative">
+                <span className="sr-only">Overview date range</span>
+                <select value={overviewRange} onChange={event => setOverviewRange(event.target.value as OverviewRange)} className="h-9 appearance-none rounded-full border border-indigo-500/20 bg-transparent py-0 pl-3 pr-8 text-[12px] text-muted-foreground outline-none focus:border-foreground/50">
+                  <option>Daily</option><option>Weekly</option><option>Monthly</option>
+                </select>
+                <ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-indigo-500"/>
+              </label>
+              <span className="ml-1 text-muted-foreground">Compare</span>
+              <label className="relative">
+                <span className="sr-only">Comparison period</span>
+                <select value={comparisonRange} onChange={event => setComparisonRange(event.target.value as ComparisonRange)} className="h-9 appearance-none rounded-full border border-indigo-500/20 bg-transparent py-0 pl-3 pr-8 text-[12px] text-muted-foreground outline-none focus:border-foreground/50">
+                  <option>Last week</option><option>Last month</option><option>Last year</option>
+                </select>
+                <ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-indigo-500"/>
+              </label>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+            {OVERVIEW_METRICS.map(metric => <KPICard key={metric.id} metric={metric} range={overviewRange} comparisonRange={comparisonRange}/>) }
+          </div>
+        </section>
+
+        <DashboardTransactionWidget onViewAll={onViewAllTransactions}/>
+        <div className="h-2"/>
       </div>
     </div>
   );
@@ -1150,13 +1253,40 @@ function DashboardPage({ onViewAllTransactions, isInitialAccount = false, kycSta
 function WalletPage({ onAddMoney }: { onAddMoney: () => void }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const dailyLimit = 1000000; const usedToday = 232500; const usage = Math.round((usedToday / dailyLimit) * 100);
   const rows = WALLET_TXN.filter(row => (filter === "all" || row.type === filter) && `${row.id} ${row.desc}`.toLowerCase().includes(query.toLowerCase()));
-  return <PageLayout title="Wallet" subtitle="Balance, limits, and wallet activity" actions={<Btn variant="secondary" size="sm" onClick={onAddMoney}><Plus size={13}/>Add money</Btn>}><div className="space-y-5">
-    <div className="bg-card border border-border rounded-2xl p-6"><div className="flex flex-wrap items-start justify-between gap-8"><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total balance</p><p className="mt-2 text-[32px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>₹12,45,250</p><p className="mt-1 text-[12px] text-muted-foreground">Available for payouts and transfers</p></div><div className="min-w-[360px] flex-1 max-w-xl"><div className="flex justify-between text-[12px]"><span className="font-semibold text-foreground">Daily payout limit</span><span className="text-muted-foreground">{fmtINR(usedToday)} of {fmtINR(dailyLimit)}</span></div><div className="mt-3 h-2 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-foreground/70" style={{width:`${usage}%`}}/></div><div className="mt-2 flex justify-between text-[11px] text-muted-foreground"><span>{usage}% used today</span><span>{fmtINR(dailyLimit - usedToday)} remaining</span></div></div><div className="border-l border-border pl-6"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Pending credits</p><p className="mt-2 text-[20px] font-bold text-foreground">₹7,50,000</p><p className="mt-1 text-[11px] text-muted-foreground">2 loads processing</p></div></div></div>
-    <div className="grid grid-cols-3 gap-4">{[["This month loaded", "₹18,50,000", "12 completed loads"], ["This month spent", "₹4,16,300", "68 wallet transactions"], ["Next settlement", "₹84,392", "Expected tomorrow"]].map(([label, value, note]) => <div key={label} className="bg-card border border-border rounded-2xl p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-2 text-[21px] font-bold text-foreground">{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{note}</p></div>)}</div>
-    <div className="bg-card border border-border rounded-2xl overflow-hidden"><div className="p-5 border-b border-border flex flex-wrap justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">Wallet activity</p><p className="text-[11px] text-muted-foreground mt-0.5">Loads, payouts, refunds, and transfers</p></div><div className="flex gap-2"><div className="relative"><Search size={13} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search activity" className="h-9 w-40 rounded-xl border border-border bg-muted/30 pl-8 pr-3 text-[12px]"/></div><select value={filter} onChange={event => setFilter(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option value="all">All activity</option><option value="load">Loads</option><option value="spend">Payouts</option><option value="refund">Refunds</option><option value="transfer">Transfers</option></select></div></div><table className="w-full"><thead><tr className="bg-muted/30 border-b border-border">{["Date", "Reference", "Activity", "Amount", "Balance"].map(header => <th key={header} className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{header}</th>)}</tr></thead><tbody>{rows.slice(0, 6).map(row => <tr key={row.id} className="border-b border-border last:border-0"><td className="px-5 py-3 text-[11px] text-muted-foreground">{row.date} · {row.time}</td><td className="px-5 py-3 text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.id}</td><td className="px-5 py-3 text-[12px] text-foreground">{row.desc}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground">{row.amount > 0 ? "+" : "−"}{fmtINR(Math.abs(row.amount))}</td><td className="px-5 py-3 text-[12px] font-medium text-foreground">{fmtINR(row.balance)}</td></tr>)}</tbody></table>{rows.length === 0 && <div className="p-8 text-center text-[12px] text-muted-foreground">No activity matches this filter.</div>}</div>
-  </div></PageLayout>;
+  return <PageLayout title="Wallet" subtitle="Balance, limits, and wallet activity" actions={<Btn variant="secondary" size="sm" onClick={onAddMoney}><Plus size={13}/>Add money</Btn>}>
+    <div className="space-y-4 sm:space-y-5">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-10">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-foreground">Total balance</p>
+            <p className="mt-2 text-[28px] font-bold leading-none text-foreground sm:text-[32px]" style={{fontFamily:"'Geist',sans-serif"}}>₹12,45,250</p>
+            <p className="mt-2 text-[12px] text-muted-foreground">Available for payouts and transfers</p>
+            <div className="mt-7 max-w-2xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]"><span className="font-medium text-foreground">Daily payout limit</span><span className="text-muted-foreground">{fmtINR(usedToday)} of {fmtINR(dailyLimit)}</span></div>
+              <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-violet-600 transition-[width] duration-500 ease-out" style={{width:`${usage}%`}}/></div>
+              <div className="mt-2 flex justify-between gap-3 text-[11px] text-muted-foreground"><span>{usage}% used today</span><span>{fmtINR(dailyLimit - usedToday)} remaining</span></div>
+            </div>
+          </div>
+          <div className="border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0"><p className="text-[13px] font-medium text-foreground">Pending credits</p><p className="mt-2 text-[22px] font-bold leading-none text-foreground">₹7,50,000</p><p className="mt-2 text-[12px] text-muted-foreground">2 loads processing</p></div>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{WALLET_METRIC_CARDS.map(card => {
+        const unavailable = card.value === null;
+        const empty = card.value === 0;
+        return <div key={card.id} className="group flex min-h-[168px] flex-col gap-3 rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-md"><div className="flex items-start justify-between"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 transition-transform group-hover:scale-105"><card.Icon size={16} className="text-violet-500"/></span>{unavailable ? <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-0.5 text-[12px] font-medium text-muted-foreground"><AlertCircle size={12}/>Unavailable</span> : empty ? <span className="rounded-lg bg-muted px-2 py-0.5 text-[12px] font-medium text-muted-foreground">No activity</span> : <span className={`inline-flex items-center gap-0.5 rounded-lg px-2 py-0.5 text-[12px] font-semibold ${card.tone === "success" ? "bg-emerald-500/10 text-emerald-500" : "bg-indigo-500/10 text-indigo-500"}`}>{card.direction === "up" ? <ArrowUpRight size={12}/> : card.direction === "down" ? <ArrowDownRight size={12}/> : null} {card.badge}</span>}</div><div><p className={`mb-1.5 text-[22px] font-bold leading-none ${unavailable ? "text-muted-foreground" : "text-foreground"}`}>{unavailable ? "—" : fmtINR(card.value)}</p><p className="text-[13px] font-medium text-foreground">{card.label}</p></div><p className="mt-auto border-t border-border pt-2.5 text-[12px] text-muted-foreground">{unavailable ? "Data is temporarily unavailable" : empty ? "No activity in this period" : card.comparison}</p></div>;
+      })}</div>
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5"><div><p className="text-[15px] font-semibold text-foreground">Wallet activity</p><p className="mt-0.5 text-[11px] text-muted-foreground">Loads, payouts, refunds, and transfers</p></div><div className="flex w-full gap-2 sm:w-auto"><div className="relative min-w-0 flex-1 sm:w-40 sm:flex-none"><Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search activity" className="h-11 w-full rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[13px] sm:h-9 sm:text-[12px]"/></div><button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 items-center gap-2 rounded-xl border border-border px-3 text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter</button><select value={filter} onChange={event => setFilter(event.target.value)} className="hidden h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground sm:block"><option value="all">All activity</option><option value="load">Loads</option><option value="spend">Payouts</option><option value="refund">Refunds</option><option value="transfer">Transfers</option></select></div></div>
+        <MobileTableHint/>
+        <div className="overflow-x-auto"><table className="w-full min-w-[680px]"><thead><tr className="border-b border-border bg-muted/30">{["Date", "Reference", "Activity", "Amount", "Balance"].map(header => <th key={header} className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{header}</th>)}</tr></thead><tbody>{rows.slice(0, 6).map(row => <tr key={row.id} className="border-b border-border last:border-0"><td className="px-5 py-3 text-[11px] text-muted-foreground">{row.date} · {row.time}</td><td className="px-5 py-3 text-[11px] text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.id}</td><td className="px-5 py-3 text-[12px] text-foreground">{row.desc}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground">{row.amount > 0 ? "+" : "−"}{fmtINR(Math.abs(row.amount))}</td><td className="px-5 py-3 text-[12px] font-medium text-foreground">{fmtINR(row.balance)}</td></tr>)}</tbody></table></div>
+        {rows.length === 0 && <div className="p-8 text-center text-[12px] text-muted-foreground">No activity matches this filter.</div>}
+      </div>
+    </div>
+    <MobileBottomSheet open={mobileFiltersOpen} title="Filter activity" onClose={() => setMobileFiltersOpen(false)}><div className="space-y-1">{[["all","All activity"],["load","Loads"],["spend","Payouts"],["refund","Refunds"],["transfer","Transfers"]].map(([value,label]) => <button key={value} type="button" onClick={() => setFilter(value)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[14px] ${filter === value ? "bg-indigo-500/10 font-semibold text-indigo-500" : "text-foreground hover:bg-muted"}`}>{label}{filter === value && <Check size={16}/>}</button>)}</div><button type="button" onClick={() => setMobileFiltersOpen(false)} className="mt-6 h-12 w-full rounded-xl bg-indigo-500 text-[14px] font-semibold text-white">Show {rows.length} results</button></MobileBottomSheet>
+  </PageLayout>;
 }
 
 function AddMoneyPage({ onBack }: { onBack: () => void }) {
@@ -1218,6 +1348,7 @@ function PayinTable() {
       )}
 
       {/* Table */}
+      <MobileTableHint />
       <div
         ref={scrollRef}
         className="overflow-x-auto"
@@ -1295,6 +1426,7 @@ function PayinTransactionsTable() {
   const [status, setStatus] = useState("All");
   const [fromDate, setFromDate] = useState("2026-07-01");
   const [toDate, setToDate] = useState("2026-07-09");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [sort, setSort] = useState<{ column: number; direction: "asc" | "desc" }>({ column: 7, direction: "desc" });
   const rows = PAYIN_TRANSACTIONS.map((row, index) => ({ ...row, dateKey: `2026-07-${String(9 - index).padStart(2, "0")}` })).filter(row => (status === "All" || row.status === status.toLowerCase()) && (!fromDate || row.dateKey >= fromDate) && (!toDate || row.dateKey <= toDate) && `${row.id} ${row.sender} ${row.utr} ${row.va}`.toLowerCase().includes(query.toLowerCase()));
   const sortedRows = [...rows].sort((a, b) => { const values = (row: typeof a) => [row.id, row.sender, row.utr, row.va, row.amount, row.method, row.status, row.dateKey]; const result = String(values(a)[sort.column]).localeCompare(String(values(b)[sort.column]), undefined, { numeric: true }); return sort.direction === "asc" ? result : -result; });
@@ -1304,9 +1436,11 @@ function PayinTransactionsTable() {
     const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); link.download = "payin-transactions.csv"; link.click(); URL.revokeObjectURL(link.href);
   }
   return <div className="bg-card border border-border rounded-2xl overflow-hidden">
-    <div className="p-5 border-b border-border flex flex-wrap items-center justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">Payin transactions</p><p className="text-[11px] text-muted-foreground mt-0.5">Incoming transfers received into your virtual accounts</p></div><div className="flex flex-wrap gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ID, sender or UTR" className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><select value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>All</option><option>Success</option><option>Pending</option><option>Failed</option></select><Btn variant="secondary" size="sm" onClick={downloadCsv}><Download size={12}/>CSV</Btn></div></div>
+    <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5"><div><p className="text-[14px] font-bold text-foreground">Payin transactions</p><p className="text-[11px] text-muted-foreground mt-0.5">Incoming transfers received into your virtual accounts</p></div><div className="flex w-full gap-2 sm:w-auto"><div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ID, sender or UTR" className="h-11 w-full rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[13px] outline-none focus:border-foreground/60 sm:h-9 sm:text-[12px]"/></div><button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 items-center gap-2 rounded-xl border border-border px-3 text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button><div className="hidden gap-2 sm:flex"><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><select value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>All</option><option>Success</option><option>Pending</option><option>Failed</option></select><Btn variant="secondary" size="sm" onClick={downloadCsv}><Download size={12}/>CSV</Btn></div></div></div>
+    <MobileTableHint/>
     <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="border-b border-border bg-muted/30">{["Payin ID", "Sender", "UTR / Ref", "Virtual account", "Amount", "Method", "Status", "Date"].map((header, index) => <th key={header} className="text-left px-5 py-3 whitespace-nowrap"><button onClick={() => toggleSort(index)} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground">{header}<ArrowUpDown size={11} className={sort.column === index ? "text-indigo-500" : "text-muted-foreground/60"}/></button></th>)}</tr></thead><tbody>{sortedRows.map(row => <tr key={row.id} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3.5 text-[11px] font-medium text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.id}</td><td className="px-5 py-3.5 text-[12px] font-medium text-foreground">{row.sender}</td><td className="px-5 py-3.5 text-[11px] text-muted-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{row.utr}</td><td className="px-5 py-3.5 text-[11px] text-muted-foreground">{row.va}</td><td className="px-5 py-3.5 text-[12px] font-bold text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(row.amount)}</td><td className="px-5 py-3.5"><MethodTag method={row.method}/></td><td className="px-5 py-3.5"><TxStatus status={row.status}/></td><td className="px-5 py-3.5 text-[11px] text-muted-foreground">{row.date}</td></tr>)}</tbody></table></div>
     {rows.length === 0 && <div className="p-10 text-center"><p className="text-[13px] font-semibold text-foreground">No payin transactions found</p><button onClick={() => { setQuery(""); setStatus("All"); setFromDate("2026-07-01"); setToDate("2026-07-09"); }} className="mt-2 text-[12px] font-semibold text-indigo-500">Clear filters</button></div>}
+    <MobileBottomSheet open={mobileFiltersOpen} title="Filter and sort payins" onClose={() => setMobileFiltersOpen(false)}><p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Status</p><div className="mt-2 space-y-1">{["All","Success","Pending","Failed"].map(option => <button key={option} type="button" onClick={() => setStatus(option)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-[14px] ${status === option ? "bg-indigo-500/10 font-semibold text-indigo-500" : "text-foreground"}`}>{option}{status === option && <Check size={16}/>}</button>)}</div><div className="mt-5 grid grid-cols-2 gap-3"><label className="text-[11px] text-muted-foreground">From<input type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-border bg-muted/30 px-2 text-[13px] text-foreground"/></label><label className="text-[11px] text-muted-foreground">To<input type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-border bg-muted/30 px-2 text-[13px] text-foreground"/></label></div><p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Sort by column</p><div className="mt-2 grid grid-cols-2 gap-2">{["ID","Sender","UTR","Account","Amount","Method","Status","Date"].map((label,index) => <button key={label} type="button" onClick={() => toggleSort(index)} className={`min-h-11 rounded-xl border px-3 text-left text-[13px] ${sort.column === index ? "border-indigo-500 bg-indigo-500/10 font-semibold text-indigo-500" : "border-border text-foreground"}`}>{label}</button>)}</div><button type="button" onClick={() => setMobileFiltersOpen(false)} className="mt-6 h-12 w-full rounded-xl bg-indigo-500 text-[14px] font-semibold text-white">Show {sortedRows.length} results</button></MobileBottomSheet>
   </div>;
 }
 
@@ -1332,7 +1466,7 @@ function LegacyPayinPage() {
       subtitle="Incoming payment collections via virtual accounts"
       actions={undefined}
     >
-      <div className="grid grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
         <div className="col-span-1 space-y-4">
           <div className="bg-card border border-border rounded-2xl p-6">
             <div className="flex items-center gap-2 mb-5">
@@ -1370,7 +1504,7 @@ function LegacyPayinPage() {
         </div>
 
         <div className="col-span-2 space-y-5">
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {[
               ["Today's Payin", "₹5,05,900", "+18.2%", true],
               ["MTD Total",     "₹2.1 Cr",   "+22.4%", true],
@@ -1405,8 +1539,8 @@ function PayinPage() {
     { title: "Secondary Virtual A/C", meta: "VA00012342 · Secondary · ICICI Bank", fields: [["Account number", "07654321987654"], ["IFSC code", "ICIC0000002"], ["UPI handle", "acme-2@treflopay"]] },
   ];
   return <PageLayout title="Payin" subtitle="Incoming payment collections via virtual accounts"><div className="space-y-5">
-    <div className="rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-card to-card p-6"><div className="flex flex-wrap items-start justify-between gap-5"><div><div className="flex items-center gap-2"><div className="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center"><ArrowDownToLine size={17}/></div><div><p className="text-[14px] font-bold text-foreground">Incoming collections</p><p className="text-[11px] text-muted-foreground">Today · Jul 9, 2026</p></div></div><p className="mt-5 text-[30px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>₹5,05,900</p><p className="mt-1 text-[12px] text-emerald-600">↑ 18.2% compared with yesterday</p></div><div className="grid grid-cols-2 gap-x-8 gap-y-4 border-l border-border pl-6"><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">MTD collection</p><p className="mt-1 text-[18px] font-bold text-foreground">₹2.1 Cr</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Successful transfers</p><p className="mt-1 text-[18px] font-bold text-foreground">5 of 6</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Average transfer</p><p className="mt-1 text-[18px] font-bold text-foreground">₹84,317</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting clearance</p><p className="mt-1 text-[18px] font-bold text-amber-500">₹2.5 L</p></div></div></div></div>
-    <div className="grid grid-cols-2 gap-5">{accountCards.map((account, index) => <div key={account.title} className="bg-card border border-border rounded-2xl p-5"><div className="flex items-start justify-between"><div><p className="text-[14px] font-bold text-foreground">{account.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{account.meta}</p></div><span className={`text-[10px] font-bold px-2 py-1 rounded-lg ${index === 0 ? "text-indigo-500 bg-indigo-500/10" : "text-violet-500 bg-violet-500/10"}`}>{index === 0 ? "PRIMARY" : "SECONDARY"}</span></div><div className="mt-5 grid grid-cols-3 gap-3">{account.fields.map(([label, value]) => <div key={label} className="rounded-xl bg-muted/35 border border-border px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><div className="mt-1 flex items-center gap-1"><p className="min-w-0 truncate text-[11px] font-medium text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{value}</p><button onClick={() => copy(value, `${index}-${label}`)} className="text-muted-foreground hover:text-foreground">{copied === `${index}-${label}` ? <Check size={12} className="text-emerald-500"/> : <Copy size={12}/>}</button></div></div>)}</div></div>)}</div>
+    <div className="rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-card to-card p-6"><div className="flex flex-wrap items-start justify-between gap-5"><div><div className="flex items-center gap-2"><div className="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center"><ArrowDownToLine size={17}/></div><div><p className="text-[14px] font-bold text-foreground">Incoming collections</p><p className="text-[11px] text-muted-foreground">Today · Jul 9, 2026</p></div></div><p className="mt-5 text-[30px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>₹5,05,900</p><p className="mt-1 text-[12px] text-emerald-600">↑ 18.2% compared with yesterday</p></div><div className="grid grid-cols-2 gap-4 border-t border-border pt-5 sm:gap-x-8 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">MTD collection</p><p className="mt-1 text-[18px] font-bold text-foreground">₹2.1 Cr</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Successful transfers</p><p className="mt-1 text-[18px] font-bold text-foreground">5 of 6</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Average transfer</p><p className="mt-1 text-[18px] font-bold text-foreground">₹84,317</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting clearance</p><p className="mt-1 text-[18px] font-bold text-amber-500">₹2.5 L</p></div></div></div></div>
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-5">{accountCards.map((account, index) => <div key={account.title} className="bg-card border border-border rounded-2xl p-5"><div className="flex items-start justify-between"><div><p className="text-[14px] font-bold text-foreground">{account.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{account.meta}</p></div><span className={`text-[10px] font-bold px-2 py-1 rounded-lg ${index === 0 ? "text-indigo-500 bg-indigo-500/10" : "text-violet-500 bg-violet-500/10"}`}>{index === 0 ? "PRIMARY" : "SECONDARY"}</span></div><div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">{account.fields.map(([label, value]) => <div key={label} className="rounded-xl bg-muted/35 border border-border px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><div className="mt-1 flex items-center gap-1"><p className="min-w-0 truncate text-[11px] font-medium text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{value}</p><button onClick={() => copy(value, `${index}-${label}`)} className="text-muted-foreground hover:text-foreground">{copied === `${index}-${label}` ? <Check size={12} className="text-emerald-500"/> : <Copy size={12}/>}</button></div></div>)}</div></div>)}</div>
     <PayinTransactionsTable />
   </div></PageLayout>;
 }
@@ -1414,7 +1548,7 @@ function PayinPage() {
 function PaymentsPage() {
   return (
     <PageLayout title="Payments" subtitle="Manage payment requests and intents" actions={<><Btn variant="secondary" size="sm"><Filter size={12} />Filter</Btn><Btn variant="primary" size="sm"><Plus size={13} />New Payment</Btn></>}>
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[["Total Volume","₹8.2 Cr","+11.2%",true],["Today","₹4,56,000","+23.1%",true],["Success Rate","98.8%","+0.4%",true],["Failures","34","-8.2%",false]].map(([l,v,t,p]) => (
           <div key={l as string} className="bg-card border border-border rounded-xl p-5">
             <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-2">{l}</p>
@@ -1520,7 +1654,7 @@ function PaymentLinksPage() {
 function QRPaymentsPage() {
   return (
     <PageLayout title="QR Payments" subtitle="Accept UPI and card payments via QR code" actions={<Btn variant="secondary" size="sm"><Download size={12}/>Download QR</Btn>}>
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         <div className="col-span-1 bg-card border border-border rounded-2xl p-6 flex flex-col items-center gap-5">
           <p className="text-sm font-bold text-foreground w-full">Your Merchant QR</p>
           <div className="w-48 h-48 bg-white rounded-2xl p-3 flex items-center justify-center shadow-sm">
@@ -1548,7 +1682,7 @@ function QRPaymentsPage() {
           </div>
         </div>
         <div className="col-span-2 space-y-4">
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {[["Today's QR Scans","247","+18%",true],["QR Payments","₹1,24,500","+32%",true],["Avg. Amount","₹504","+9%",true]].map(([l,v,t,p]) => (
               <div key={l as string} className="bg-card border border-border rounded-xl p-4">
                 <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-2">{l}</p>
@@ -1601,6 +1735,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
   ]);
   const [batchQuery, setBatchQuery] = useState("");
   const [batchStatus, setBatchStatus] = useState("All");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [batchSort, setBatchSort] = useState<{ key: "date" | "amount" | "recipients"; direction: "asc" | "desc" }>({ key: "date", direction: "desc" });
 
   const totalAmount = recipients.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
@@ -1631,7 +1766,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
       subtitle={`${BULK_BATCHES.length} batches · ₹19.17 Cr disbursed`}
       actions={<Btn variant="primary" size="sm" onClick={onCreate}><Plus size={13}/>Create new bulk payout</Btn>}
     >
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           ["Total Batches","23","All time",        "text-indigo-500", "bg-indigo-500/10"],
           ["Completed",    "21","Success",          "text-emerald-500","bg-emerald-500/10"],
@@ -1650,10 +1785,11 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
       </div>
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6">
           <div><p className="text-[14px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>Recent Batches</p><p className="text-[11px] text-muted-foreground mt-0.5">Track processing, exceptions, and recipient-level outcomes</p></div>
-          <div className="flex gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={batchQuery} onChange={event => setBatchQuery(event.target.value)} placeholder="Search batch" className="h-9 w-40 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><select value={batchStatus} onChange={event => setBatchStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>All</option><option value="completed">Completed</option><option value="processing">Processing</option><option value="failed">Failed</option></select></div>
+          <div className="flex w-full gap-2 sm:w-auto"><div className="relative min-w-0 flex-1 sm:w-40 sm:flex-none"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={batchQuery} onChange={event => setBatchQuery(event.target.value)} placeholder="Search batch" className="h-11 w-full rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[13px] outline-none focus:border-foreground/60 sm:h-9 sm:text-[12px]"/></div><button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 items-center gap-2 rounded-xl border border-border px-3 text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button><select value={batchStatus} onChange={event => setBatchStatus(event.target.value)} className="hidden h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground sm:block"><option>All</option><option value="completed">Completed</option><option value="processing">Processing</option><option value="failed">Failed</option></select></div>
         </div>
+        <MobileTableHint/>
         <table className="w-full">
           <thead>
             <tr className="border-b border-border bg-muted/30">
@@ -1688,6 +1824,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
         </table>
         {visibleBatches.length === 0 && <div className="p-10 text-center"><p className="text-[13px] font-semibold text-foreground">No batches match your filters</p><button onClick={() => { setBatchQuery(""); setBatchStatus("All"); }} className="mt-2 text-[12px] font-semibold text-indigo-500">Clear filters</button></div>}
       </div>
+      <MobileBottomSheet open={mobileFiltersOpen} title="Filter and sort batches" onClose={() => setMobileFiltersOpen(false)}><p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Status</p><div className="mt-2 space-y-1">{[["All","All batches"],["completed","Completed"],["processing","Processing"],["failed","Failed"]].map(([value,label]) => <button key={value} type="button" onClick={() => setBatchStatus(value)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-[14px] ${batchStatus === value ? "bg-indigo-500/10 font-semibold text-indigo-500" : "text-foreground"}`}>{label}{batchStatus === value && <Check size={16}/>}</button>)}</div><p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Sort by</p><div className="mt-2 space-y-1">{[["date","Date"],["amount","Total amount"],["recipients","Recipients"]].map(([value,label]) => <button key={value} type="button" onClick={() => toggleBatchSort(value as typeof batchSort.key)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-[14px] ${batchSort.key === value ? "bg-indigo-500/10 font-semibold text-indigo-500" : "text-foreground"}`}>{label}{batchSort.key === value && <ArrowUpDown size={15}/>}</button>)}</div><button type="button" onClick={() => setMobileFiltersOpen(false)} className="mt-6 h-12 w-full rounded-xl bg-indigo-500 text-[14px] font-semibold text-white">Show {visibleBatches.length} batches</button></MobileBottomSheet>
 
       {step > 0 && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
@@ -1718,7 +1855,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
 
             {step === 1 && (
               <div className="flex-1 overflow-y-auto p-6 space-y-5">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Batch Name</label>
                     <input value={batchName} onChange={e => setBatchName(e.target.value)} className={inputCls} />
@@ -1766,7 +1903,7 @@ function BulkPayoutPage({ onCreate, onView }: { onCreate: () => void; onView: (b
 
             {step === 2 && (
               <div className="flex-1 overflow-y-auto p-6 space-y-5">
-                <div className="bg-indigo-500/8 border border-indigo-500/20 rounded-xl p-4 grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-4 rounded-xl border border-indigo-500/20 bg-indigo-500/8 p-4 sm:grid-cols-3">
                   {[["Batch Name",batchName],["Purpose",purpose],["Total Amount",fmtINR(totalAmount)]].map(([l,v]) => (
                     <div key={l}>
                       <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">{l}</p>
@@ -1886,16 +2023,16 @@ function NewBulkPayoutPage({ onBack }: { onBack: () => void }) {
   if (submitted) return <PageLayout title="Bulk payout created" subtitle="Your batch is queued for validation" onBack={onBack}><div className="max-w-xl mx-auto mt-12 bg-card border border-border rounded-2xl p-8 text-center"><div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/10 flex items-center justify-center"><CheckCircle2 size={28} className="text-emerald-500"/></div><p className="mt-4 text-[18px] font-bold text-foreground">Batch submitted for processing</p><p className="mt-2 text-[13px] text-muted-foreground">We will validate beneficiaries before money is disbursed. Any exceptions will require your attention.</p><Btn variant="primary" onClick={onBack} size="sm">Return to batches</Btn></div></PageLayout>;
   return <PageLayout title="Create bulk payout" subtitle="Add recipients, validate details, then authorize the batch" onBack={onBack} actions={<Btn variant="primary" size="sm" onClick={() => setSubmitted(true)} disabled={!batchName || (mode === "upload" ? !fileName : recipients.some(recipient => !recipient.name || !recipient.account || !recipient.ifsc || !recipient.amount))}>Review & submit <ChevronRight size={13}/></Btn>}>
     <div className="max-w-5xl space-y-6">
-      <div className="bg-card border border-border rounded-2xl p-5 grid grid-cols-2 gap-4"><div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Batch name</label><input value={batchName} onChange={event => setBatchName(event.target.value)} placeholder="e.g. July contractor payouts" className="w-full h-10 rounded-xl border border-border bg-muted/30 px-3 text-[12px] outline-none focus:border-foreground/60"/></div><div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Purpose</label><select value={purpose} onChange={event => setPurpose(event.target.value)} className="w-full h-10 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>Salary</option><option>Vendor payment</option><option>Refund</option><option>Commission</option><option>Other</option></select></div></div>
-      <div className="grid grid-cols-2 gap-4"><button onClick={() => setMode("upload")} className={`text-left rounded-2xl border p-5 transition-colors ${mode === "upload" ? "border-indigo-500 bg-indigo-500/5" : "border-border bg-card"}`}><Upload size={19} className="text-indigo-500 mb-3"/><p className="text-[14px] font-bold text-foreground">Upload CSV</p><p className="mt-1 text-[12px] text-muted-foreground">Best for large batches. Upload a formatted recipient file and validate it before submission.</p></button><button onClick={() => setMode("manual")} className={`text-left rounded-2xl border p-5 transition-colors ${mode === "manual" ? "border-indigo-500 bg-indigo-500/5" : "border-border bg-card"}`}><Plus size={19} className="text-indigo-500 mb-3"/><p className="text-[14px] font-bold text-foreground">Manual entry</p><p className="mt-1 text-[12px] text-muted-foreground">Use for a small number of recipients or one-off payouts.</p></button></div>
-      {mode === "upload" ? <div className="bg-card border border-border rounded-2xl p-6"><label className="block border-2 border-dashed border-border hover:border-indigo-500/50 rounded-xl p-9 text-center cursor-pointer"><Upload size={22} className="mx-auto text-indigo-500"/><p className="mt-3 text-[13px] font-semibold text-foreground">{fileName || "Choose a CSV file"}</p><p className="mt-1 text-[11px] text-muted-foreground">Required columns: name, account number, IFSC, bank, amount</p><input type="file" accept=".csv,text/csv" className="hidden" onChange={event => setFileName(event.target.files?.[0]?.name || "")}/></label><button className="mt-3 text-[12px] font-semibold text-indigo-500">Download CSV template</button></div> : <div className="bg-card border border-border rounded-2xl overflow-hidden"><div className="p-5 border-b border-border flex items-center justify-between"><div><p className="text-[14px] font-bold text-foreground">Recipients</p><p className="text-[11px] text-muted-foreground">Verify beneficiary details before authorization.</p></div><Btn variant="secondary" size="sm" onClick={() => setRecipients(rows => [...rows, { name:"", account:"", ifsc:"", bank:"", amount:"" }])}><Plus size={12}/>Add recipient</Btn></div><div className="p-4 space-y-2">{recipients.map((recipient, index) => <div key={index} className="grid grid-cols-6 gap-2"><input value={recipient.name} onChange={event => update(index, "name", event.target.value)} placeholder="Name" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.account} onChange={event => update(index, "account", event.target.value)} placeholder="Account no." className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.ifsc} onChange={event => update(index, "ifsc", event.target.value)} placeholder="IFSC" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.bank} onChange={event => update(index, "bank", event.target.value)} placeholder="Bank" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.amount} onChange={event => update(index, "amount", event.target.value)} placeholder="Amount" type="number" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/>{recipients.length > 1 ? <button onClick={() => setRecipients(rows => rows.filter((_, i) => i !== index))} className="text-rose-500"><Trash2 size={14}/></button> : <span/>}</div>)}</div><div className="px-5 py-3 border-t border-border text-[12px] text-muted-foreground">{recipients.length} recipients · Total {fmtINR(total)}</div></div>}
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5 md:grid-cols-2"><div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Batch name</label><input value={batchName} onChange={event => setBatchName(event.target.value)} placeholder="e.g. July contractor payouts" className="w-full h-10 rounded-xl border border-border bg-muted/30 px-3 text-[12px] outline-none focus:border-foreground/60"/></div><div><label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Purpose</label><select value={purpose} onChange={event => setPurpose(event.target.value)} className="w-full h-10 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>Salary</option><option>Vendor payment</option><option>Refund</option><option>Commission</option><option>Other</option></select></div></div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2"><button onClick={() => setMode("upload")} className={`text-left rounded-2xl border p-5 transition-colors ${mode === "upload" ? "border-indigo-500 bg-indigo-500/5" : "border-border bg-card"}`}><Upload size={19} className="text-indigo-500 mb-3"/><p className="text-[14px] font-bold text-foreground">Upload CSV</p><p className="mt-1 text-[12px] text-muted-foreground">Best for large batches. Upload a formatted recipient file and validate it before submission.</p></button><button onClick={() => setMode("manual")} className={`text-left rounded-2xl border p-5 transition-colors ${mode === "manual" ? "border-indigo-500 bg-indigo-500/5" : "border-border bg-card"}`}><Plus size={19} className="text-indigo-500 mb-3"/><p className="text-[14px] font-bold text-foreground">Manual entry</p><p className="mt-1 text-[12px] text-muted-foreground">Use for a small number of recipients or one-off payouts.</p></button></div>
+      {mode === "upload" ? <div className="bg-card border border-border rounded-2xl p-6"><label className="block border-2 border-dashed border-border hover:border-indigo-500/50 rounded-xl p-9 text-center cursor-pointer"><Upload size={22} className="mx-auto text-indigo-500"/><p className="mt-3 text-[13px] font-semibold text-foreground">{fileName || "Choose a CSV file"}</p><p className="mt-1 text-[11px] text-muted-foreground">Required columns: name, account number, IFSC, bank, amount</p><input type="file" accept=".csv,text/csv" className="hidden" onChange={event => setFileName(event.target.files?.[0]?.name || "")}/></label><button className="mt-3 text-[12px] font-semibold text-indigo-500">Download CSV template</button></div> : <div className="bg-card border border-border rounded-2xl overflow-hidden"><div className="p-5 border-b border-border flex items-center justify-between"><div><p className="text-[14px] font-bold text-foreground">Recipients</p><p className="text-[11px] text-muted-foreground">Verify beneficiary details before authorization.</p></div><Btn variant="secondary" size="sm" onClick={() => setRecipients(rows => [...rows, { name:"", account:"", ifsc:"", bank:"", amount:"" }])}><Plus size={12}/>Add recipient</Btn></div><div className="p-4 space-y-2">{recipients.map((recipient, index) => <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6"><input value={recipient.name} onChange={event => update(index, "name", event.target.value)} placeholder="Name" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.account} onChange={event => update(index, "account", event.target.value)} placeholder="Account no." className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.ifsc} onChange={event => update(index, "ifsc", event.target.value)} placeholder="IFSC" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.bank} onChange={event => update(index, "bank", event.target.value)} placeholder="Bank" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/><input value={recipient.amount} onChange={event => update(index, "amount", event.target.value)} placeholder="Amount" type="number" className="h-9 rounded-lg border border-border bg-muted/30 px-2 text-[11px]"/>{recipients.length > 1 ? <button onClick={() => setRecipients(rows => rows.filter((_, i) => i !== index))} className="text-rose-500"><Trash2 size={14}/></button> : <span/>}</div>)}</div><div className="px-5 py-3 border-t border-border text-[12px] text-muted-foreground">{recipients.length} recipients · Total {fmtINR(total)}</div></div>}
     </div>
   </PageLayout>;
 }
 
 function BulkPayoutDetailPage({ batch, onBack }: { batch: typeof BULK_BATCHES[number]; onBack: () => void }) {
   const recipients = Array.from({ length: Math.min(batch.recipients, 8) }, (_, index) => ({ name: ["Suresh Menon", "Priti Agarwal", "Karan Mehta", "Riya Sharma", "Dev Singh", "Ananya Roy", "Vikram Jain", "Nina Park"][index], account: `•••• ${String(1821 + index * 416)}`, amount: Math.round(batch.amount / batch.recipients), status: batch.status === "failed" && index === 2 ? "failed" : batch.status === "processing" && index > 4 ? "pending" : "success" }));
-  return <PageLayout title={batch.name} subtitle={`${batch.id} · Created ${batch.date}`} onBack={onBack} actions={<Btn variant="secondary" size="sm"><Download size={12}/>Download CSV</Btn>}><div className="grid grid-cols-4 gap-4">{[["Total amount", fmtINR(batch.amount)], ["Recipients", String(batch.recipients)], ["Progress", `${batch.progress}%`], ["Status", batch.status]].map(([label, value]) => <div key={label} className="bg-card border border-border rounded-2xl p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-2 text-[20px] font-bold text-foreground capitalize">{value}</p></div>)}</div><div className="bg-card border border-border rounded-2xl overflow-hidden"><div className="p-5 border-b border-border"><p className="text-[14px] font-bold text-foreground">Recipient outcomes</p><p className="text-[11px] text-muted-foreground mt-0.5">Showing a sample of the recipient-level payout status.</p></div><table className="w-full"><thead><tr className="bg-muted/30 border-b border-border">{["Recipient", "Account", "Amount", "Status"].map(header => <th key={header} className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{header}</th>)}</tr></thead><tbody>{recipients.map(recipient => <tr key={recipient.account} className="border-b border-border last:border-0"><td className="px-5 py-3 text-[12px] font-medium text-foreground">{recipient.name}</td><td className="px-5 py-3 text-[11px] text-muted-foreground">{recipient.account}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground">{fmtINR(recipient.amount)}</td><td className="px-5 py-3"><TxStatus status={recipient.status}/></td></tr>)}</tbody></table></div></PageLayout>;
+  return <PageLayout title={batch.name} subtitle={`${batch.id} · Created ${batch.date}`} onBack={onBack} actions={<Btn variant="secondary" size="sm"><Download size={12}/>Download CSV</Btn>}><div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Total amount", fmtINR(batch.amount)], ["Recipients", String(batch.recipients)], ["Progress", `${batch.progress}%`], ["Status", batch.status]].map(([label, value]) => <div key={label} className="bg-card border border-border rounded-2xl p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-2 text-[20px] font-bold text-foreground capitalize">{value}</p></div>)}</div><div className="bg-card border border-border rounded-2xl overflow-hidden"><div className="p-5 border-b border-border"><p className="text-[14px] font-bold text-foreground">Recipient outcomes</p><p className="text-[11px] text-muted-foreground mt-0.5">Showing a sample of the recipient-level payout status.</p></div><table className="w-full"><thead><tr className="bg-muted/30 border-b border-border">{["Recipient", "Account", "Amount", "Status"].map(header => <th key={header} className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{header}</th>)}</tr></thead><tbody>{recipients.map(recipient => <tr key={recipient.account} className="border-b border-border last:border-0"><td className="px-5 py-3 text-[12px] font-medium text-foreground">{recipient.name}</td><td className="px-5 py-3 text-[11px] text-muted-foreground">{recipient.account}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground">{fmtINR(recipient.amount)}</td><td className="px-5 py-3"><TxStatus status={recipient.status}/></td></tr>)}</tbody></table></div></PageLayout>;
 }
 
 function RefundsPage() {
@@ -1926,7 +2063,7 @@ function RefundsPage() {
 function SettlementsPage() {
   return (
     <PageLayout title="Settlements" subtitle="Settlement schedule and history" actions={<Btn variant="secondary" size="sm"><Download size={12}/>Download</Btn>}>
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[["Next Settlement","₹84,392","Tomorrow, Jul 10","emerald"],["Pending Amount","₹31,876","Clears in 2 days","amber"],["Last Settled","₹48,234","Jul 8, 2026","indigo"]].map(([l,v,s,c])=>(
           <div key={l as string} className={`bg-card border rounded-xl p-5 border-${c}-500/20`}>
             <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-2">{l}</p>
@@ -1957,7 +2094,7 @@ function SettlementsPage() {
 function PayoutsPage() {
   return (
     <PageLayout title="Payouts" subtitle="HDFC Bank •••• 4821 · Daily schedule" actions={<Btn variant="primary" size="sm"><Download size={12}/>Withdraw Now</Btn>}>
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[["Available","₹84,392","Ready to withdraw",true],["Pending","₹31,876","Clears in 2 business days",false],["In Reserve","₹12,500","Held for disputes",false]].map(([l,v,s,a])=>(
           <div key={l as string} className={`rounded-xl p-6 border ${a?"bg-indigo-500/8 border-indigo-500/25":"bg-card border-border"}`}>
             <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-3">{l}</p>
@@ -2041,7 +2178,7 @@ function LegacyReportsPage({ openReport }: { openReport: () => void }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-4 divide-x divide-border border-b border-border">
+        <div className="grid grid-cols-2 border-b border-border sm:grid-cols-4 sm:divide-x sm:divide-border">
           {[
             ["Gross volume", fmtINR(grossVolume), `${dailyTransactions.length} total transactions`, "text-indigo-500"],
             ["Successful payments", fmtINR(successVolume), `${successfulTransactions.length} completed`, "text-emerald-500"],
@@ -2056,7 +2193,7 @@ function LegacyReportsPage({ openReport }: { openReport: () => void }) {
           ))}
         </div>
 
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-1 xl:grid-cols-5">
           <div className="col-span-3 border-r border-border overflow-x-auto">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between"><div><p className="text-[13px] font-bold text-foreground">Transactions</p><p className="text-[11px] text-muted-foreground mt-0.5">All payment attempts for the selected day</p></div><span className="text-[11px] font-semibold text-muted-foreground">{dailyTransactions.length} records</span></div>
             <table className="w-full" style={{minWidth: 680}}>
@@ -2078,7 +2215,7 @@ function LegacyReportsPage({ openReport }: { openReport: () => void }) {
 
       <div>
         <div className="flex items-center justify-between mb-3"><div><p className="text-[14px] font-bold text-foreground">Other reports</p><p className="text-[11px] text-muted-foreground mt-0.5">Download or schedule reports for your finance workflow.</p></div></div>
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {reports.map(r => (
           <div key={r.title} className="bg-card border border-border rounded-2xl p-5 hover:border-indigo-500/30 hover:shadow-sm transition-all group cursor-pointer" onClick={openReport}>
             <div className="flex items-start justify-between mb-4">
@@ -2117,7 +2254,7 @@ const REPORT_CATEGORIES: Array<{ id: ReportType; icon: typeof FileBarChart; titl
 function ReportsPage({ openReport }: { openReport: (type: ReportType) => void }) {
   return (
     <PageLayout title="Reports" subtitle="Choose a report category to view, filter, and export its data">
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {REPORT_CATEGORIES.map(report => (
           <button key={report.id} onClick={() => openReport(report.id)} className="text-left bg-card border border-border rounded-2xl p-5 hover:border-indigo-500/40 hover:shadow-sm transition-all group">
             <div className="flex items-start justify-between mb-5">
@@ -2142,6 +2279,7 @@ function IndividualReportPage({ onBack, reportType }: { onBack: () => void; repo
   const [toDate, setToDate] = useState("2026-07-09");
   const [exported, setExported] = useState<"csv" | "pdf" | null>(null);
   const [sort, setSort] = useState<{ column: number; direction: "asc" | "desc" }>({ column: 2, direction: "desc" });
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const reportMeta = {
     transactions: { title: "Transaction Report", subtitle: "Detailed payment activity, reconciliation, and exports", list: "Transaction list", search: "Search transactions", metrics: ["Gross volume", "Transactions", "Success rate", "Net revenue"] },
     settlements: { title: "Settlement Report", subtitle: "Settlement batches, bank transfers, and reconciliation", list: "Settlement batches", search: "Search settlements", metrics: ["Settled amount", "Batches", "On-time rate", "Pending settlement"] },
@@ -2253,15 +2391,17 @@ function IndividualReportPage({ onBack, reportType }: { onBack: () => void; repo
         <span>Updated a few moments ago</span>
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[[meta.metrics[0], detail.volume, "text-indigo-500"], [meta.metrics[1], detail.transactions, "text-violet-500"], [meta.metrics[2], detail.success, "text-emerald-500"], [meta.metrics[3], detail.revenue, "text-amber-500"]].map(([label, value, color]) => <div key={label} className="bg-card border border-border rounded-2xl p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><p className={`text-[22px] font-bold mt-2 ${color}`} style={{fontFamily:"'Geist',sans-serif"}}>{value}</p><p className="text-[11px] text-muted-foreground mt-1">{period} total</p></div>)}
       </div>
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="p-5 border-b border-border flex flex-wrap items-center justify-between gap-3"><div><p className="text-[14px] font-bold text-foreground">{meta.list}</p><p className="text-[11px] text-muted-foreground mt-0.5">{reportRows.length} matching records in this report</p></div><div className="flex flex-wrap justify-end gap-2"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={meta.search} className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-foreground/60"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-foreground/60"/><select aria-label="Report filter" value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground outline-none focus:border-foreground/60">{filterOptions[reportType].map(option => <option key={option}>{option}</option>)}</select></div></div>
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5"><div><p className="text-[14px] font-bold text-foreground">{meta.list}</p><p className="text-[11px] text-muted-foreground mt-0.5">{reportRows.length} matching records in this report</p></div><button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button><div className="hidden flex-wrap justify-end gap-2 sm:flex"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={meta.search} className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-foreground/60"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-foreground/60"/><select aria-label="Report filter" value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground outline-none focus:border-foreground/60">{filterOptions[reportType].map(option => <option key={option}>{option}</option>)}</select></div></div>
+        <MobileTableHint/>
         <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="bg-muted/30 border-b border-border">{tableHeaders[reportType].map((header, index) => <th key={header} className="px-5 py-3 text-left"><button onClick={() => toggleSort(index)} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground transition-colors">{header}<ArrowUpDown size={11} className={sort.column === index ? "text-indigo-500" : "text-muted-foreground/60"}/></button></th>)}</tr></thead><tbody>{sortedRows.map((row, index) => <tr key={`${row.primary}-${index}`} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3 text-[11px] font-medium text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.primary}</td><td className="px-5 py-3"><p className="text-[12px] font-medium text-foreground">{row.secondary}</p></td><td className="px-5 py-3 text-[11px] text-muted-foreground">{row.date}</td><td className="px-5 py-3 text-[11px] text-foreground">{row.category}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{row.amount}</td><td className="px-5 py-3"><TxStatus status={row.status}/></td></tr>)}</tbody></table></div>
         {reportRows.length === 0 && <div className="p-10 text-center"><p className="text-[13px] font-semibold text-foreground">No matching records</p><p className="mt-1 text-[12px] text-muted-foreground">Try another filter or date range to view this report's data.</p><button onClick={() => { setStatus("All"); setQuery(""); setFromDate("2026-07-01"); setToDate("2026-07-09"); }} className="mt-3 text-[12px] font-semibold text-indigo-500 hover:text-indigo-400">Clear filters</button></div>}
       </div>
+      <MobileBottomSheet open={mobileFiltersOpen} title="Filter and sort report" onClose={() => setMobileFiltersOpen(false)}><label className="text-[11px] font-medium text-muted-foreground">Search<input value={query} onChange={event => setQuery(event.target.value)} placeholder={meta.search} className="mt-1 h-11 w-full rounded-xl border border-border bg-muted/30 px-3 text-[13px] text-foreground"/></label><p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Status</p><div className="mt-2 space-y-1">{filterOptions[reportType].map(option => <button key={option} type="button" onClick={() => setStatus(option)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-[14px] ${status === option ? "bg-indigo-500/10 font-semibold text-indigo-500" : "text-foreground"}`}>{option}{status === option && <Check size={16}/>}</button>)}</div><div className="mt-5 grid grid-cols-2 gap-3"><label className="text-[11px] text-muted-foreground">From<input type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-border bg-muted/30 px-2 text-[13px] text-foreground"/></label><label className="text-[11px] text-muted-foreground">To<input type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-border bg-muted/30 px-2 text-[13px] text-foreground"/></label></div><p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Sort by</p><div className="mt-2 grid grid-cols-2 gap-2">{tableHeaders[reportType].map((label,index) => <button key={label} type="button" onClick={() => toggleSort(index)} className={`min-h-11 rounded-xl border px-3 text-left text-[13px] ${sort.column === index ? "border-indigo-500 bg-indigo-500/10 font-semibold text-indigo-500" : "border-border text-foreground"}`}>{label}</button>)}</div><button type="button" onClick={() => setMobileFiltersOpen(false)} className="mt-6 h-12 w-full rounded-xl bg-indigo-500 text-[14px] font-semibold text-white">Show {sortedRows.length} results</button></MobileBottomSheet>
     </PageLayout>
   );
 }
@@ -2273,7 +2413,7 @@ function IndividualReportPage({ onBack, reportType }: { onBack: () => void; repo
 function AnalyticsPage() {
   return (
     <PageLayout title="Analytics" subtitle="Business intelligence and payment insights" actions={<Btn variant="secondary" size="sm"><Filter size={12}/>Last 30 days<ChevronDown size={12}/></Btn>}>
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-5">
         <div className="bg-card border border-border rounded-2xl p-6">
           <div className="flex items-center justify-between mb-5">
             <div><p className="text-sm font-bold text-foreground">Revenue Trend</p><p className="text-[11px] text-muted-foreground mt-0.5">Daily collection volume</p></div>
@@ -2383,7 +2523,7 @@ function APIKeysPage() {
       subtitle="Manage authentication credentials for your integration"
       actions={<Btn variant="primary" size="sm" onClick={() => setShowCreate(true)}><Plus size={13}/>Create API Key</Btn>}
     >
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[
           ["Total Keys","6","Across all environments","text-indigo-500","bg-indigo-500/10"],
           ["Active Keys","5","Available for use","text-emerald-500","bg-emerald-500/10"],
@@ -2684,7 +2824,7 @@ function DevelopersPage() {
   function cp(t: string, k: string) { navigator.clipboard.writeText(t); setCopied(k); setTimeout(() => setCopied(null), 1800); }
   return (
     <PageLayout title="Developers" subtitle="API keys, webhooks & SDK documentation">
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-5">
         <div className="bg-card border border-border rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2"><Key size={14} className="text-indigo-500"/><p className="text-sm font-bold text-foreground">API Keys</p></div>
@@ -3117,7 +3257,7 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Account Holder Name</label>
                     <input placeholder="Ardour Labs Pvt. Ltd." className={inputCls}/>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Account Number</label>
                       <input placeholder="0000 0000 0000" className={inputCls} style={{fontFamily:"'Geist Mono',monospace"}}/>
@@ -3127,7 +3267,7 @@ function KYCOnboardingPage({ onClose }: { onClose: () => void }) {
                       <input placeholder="0000 0000 0000" className={inputCls} style={{fontFamily:"'Geist Mono',monospace"}}/>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">IFSC Code</label>
                       <input placeholder="HDFC0001234" className={inputCls} style={{fontFamily:"'Geist Mono',monospace"}}/>
@@ -3733,10 +3873,10 @@ function HelpSupportPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className="flex flex-shrink-0 items-start justify-between border-b border-border bg-background px-6 py-4 lg:px-8">
+      <div className="flex flex-shrink-0 items-start justify-between border-b border-border bg-background px-4 py-4 sm:px-6 lg:px-8">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-[21px] font-semibold text-foreground">Help & Support</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[20px] font-semibold text-foreground">Help & Support</h1>
             <span className="status-tag border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
               <span className="h-1.5 w-1.5 rounded-full bg-current"/>
               All systems operational
@@ -3746,7 +3886,7 @@ function HelpSupportPage() {
         </div>
       </div>
 
-      <div className="flex flex-shrink-0 gap-1 border-b border-border bg-background px-6 lg:px-8">
+      <div className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-border bg-background px-4 sm:px-6 lg:px-8" role="tablist">
         {[
           { id:"help" as const, label:"Help & support" },
           { id:"contact" as const, label:"Contact support" },
@@ -3755,7 +3895,7 @@ function HelpSupportPage() {
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold transition-colors ${activeTab === tab.id ? "border-indigo-500 text-indigo-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            className={`min-h-11 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold transition-colors ${activeTab === tab.id ? "border-indigo-500 text-indigo-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             {tab.label}
           </button>
@@ -3764,7 +3904,7 @@ function HelpSupportPage() {
 
       {activeTab === "help" ? (
         <main className="min-h-0 flex-1 overflow-y-auto" style={{ scrollbarWidth:"thin" }}>
-          <div className="grid max-w-[1120px] gap-6 px-6 py-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:px-8">
+          <div className="grid max-w-[1120px] gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6 lg:px-8">
           <aside className="space-y-4">
             <div>
               <h2 className="text-[15px] font-semibold text-foreground">Help categories</h2>
@@ -3779,7 +3919,7 @@ function HelpSupportPage() {
                     key={id}
                     type="button"
                     onClick={() => { setActiveCategory(id); setOpenFaq(null); }}
-                    className={`group flex w-full items-center gap-3 border-t border-border px-4 py-3 text-left text-[12px] font-normal first:border-t-0 transition-colors ${selected ? "bg-indigo-500/10 text-indigo-500" : `${isDark ? "hover:bg-white/[0.025]" : "hover:bg-black/[0.02]"} text-foreground`}`}
+                    className={`group flex min-h-11 w-full items-center gap-3 border-t border-border px-4 py-3 text-left text-[12px] font-normal first:border-t-0 transition-colors ${selected ? "bg-indigo-500/10 text-indigo-500" : `${isDark ? "hover:bg-white/[0.025]" : "hover:bg-black/[0.02]"} text-foreground`}`}
                   >
                     <Icon size={14} className={selected ? "text-indigo-500" : "text-muted-foreground"}/>
                     <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -3858,7 +3998,7 @@ function HelpSupportPage() {
         </main>
       ) : (
         <main className="min-h-0 flex-1 overflow-y-auto" style={{ scrollbarWidth:"thin" }}>
-          <div className="grid max-w-[1120px] gap-6 px-8 py-7 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <div className="grid max-w-[1120px] gap-5 px-4 py-5 sm:px-6 sm:py-7 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6 lg:px-8">
             <aside className="space-y-4">
               <div>
                 <h2 className="text-[19px] font-semibold text-foreground">Contact support</h2>
@@ -3969,6 +4109,175 @@ const TREFLO_ACCOUNTS = [
   { id:"vikram", name:"Vikram Shah", email:"vikram@vertexpay.io", initials:"VS", workspace:"Vertex Pay", colour:"from-cyan-500 to-blue-600" },
 ];
 
+function BrandWebGLGradient() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const gl = canvas.getContext("webgl", {
+      alpha: true,
+      antialias: false,
+      depth: false,
+      powerPreference: "low-power",
+      premultipliedAlpha: false,
+    });
+    if (!gl) return;
+
+    const vertexSource = `
+      attribute vec2 a_position;
+      void main() {
+        gl_Position = vec4(a_position, 0.0, 1.0);
+      }
+    `;
+    const fragmentSource = `
+      precision mediump float;
+      uniform vec2 u_resolution;
+      uniform float u_time;
+
+      mat2 rotate2d(float angle) {
+        float s = sin(angle);
+        float c = cos(angle);
+        return mat2(c, -s, s, c);
+      }
+
+      float softGlow(vec2 point, vec2 center, vec2 radius, float angle) {
+        vec2 offset = rotate2d(angle) * (point - center);
+        vec2 normalized = offset / radius;
+        return exp(-2.2 * dot(normalized, normalized));
+      }
+
+      void main() {
+        vec2 uv = gl_FragCoord.xy / max(u_resolution, vec2(1.0));
+        vec2 screenUv = vec2(uv.x, 1.0 - uv.y);
+        vec2 point = screenUv;
+
+        vec3 navy = vec3(0.1176, 0.1059, 0.2941);
+        vec3 indigo = vec3(0.1922, 0.1804, 0.5059);
+        vec3 violet = vec3(0.2980, 0.1137, 0.5843);
+        float gradientPosition = clamp(screenUv.x * 0.48 + screenUv.y * 0.52, 0.0, 1.0);
+        vec3 color = mix(navy, indigo, smoothstep(0.04, 0.54, gradientPosition));
+        color = mix(color, violet, smoothstep(0.48, 0.98, gradientPosition));
+
+        float primaryPhase = fract(u_time * 0.12);
+        float secondaryPhase = fract(primaryPhase + 0.5);
+        float primaryFade = smoothstep(0.0, 0.14, primaryPhase) * (1.0 - smoothstep(0.82, 1.0, primaryPhase));
+        float secondaryFade = smoothstep(0.0, 0.14, secondaryPhase) * (1.0 - smoothstep(0.82, 1.0, secondaryPhase));
+        vec2 flowStart = vec2(1.28, -0.28);
+        vec2 flowEnd = vec2(-0.28, 1.28);
+        vec2 secondaryStart = vec2(1.18, 1.18);
+        vec2 secondaryEnd = vec2(-0.18, -0.18);
+        vec2 primaryCenter = mix(flowStart, flowEnd, primaryPhase);
+        vec2 secondaryCenter = mix(secondaryStart, secondaryEnd, secondaryPhase);
+        float angle = 0.7854 + 0.025 * sin(u_time * 0.38);
+
+        float broadGlow = softGlow(point, primaryCenter, vec2(0.54, 0.38), angle) * primaryFade;
+        float violetGlow = softGlow(point, primaryCenter + vec2(0.12, -0.10), vec2(0.38, 0.31), angle) * primaryFade;
+        float pinkGlow = softGlow(point, primaryCenter + vec2(0.19, -0.17), vec2(0.25, 0.24), angle) * primaryFade;
+        float secondaryBroadGlow = softGlow(point, secondaryCenter, vec2(0.30, 0.22), angle) * secondaryFade;
+        float secondaryVioletGlow = softGlow(point, secondaryCenter + vec2(0.07, 0.06), vec2(0.22, 0.18), angle) * secondaryFade;
+        float secondaryPinkGlow = softGlow(point, secondaryCenter + vec2(0.11, 0.09), vec2(0.13, 0.12), angle) * secondaryFade;
+
+        color += vec3(0.3490, 0.2588, 0.6588) * broadGlow * 0.34;
+        color += vec3(0.2549, 0.1882, 0.5922) * violetGlow * 0.36;
+        color += vec3(0.8510, 0.2000, 0.9490) * pinkGlow * 0.23;
+        color += vec3(0.3490, 0.2588, 0.6588) * secondaryBroadGlow * 0.22;
+        color += vec3(0.2549, 0.1882, 0.5922) * secondaryVioletGlow * 0.19;
+        color += vec3(0.8510, 0.2000, 0.9490) * secondaryPinkGlow * 0.11;
+
+        float diagonalAxis = (1.0 - screenUv.x) + screenUv.y;
+        float softWave = sin((diagonalAxis * 4.5) - (u_time * 0.72)) * 0.5 + 0.5;
+        color += vec3(0.18, 0.16, 0.48) * softWave * 0.025;
+
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `;
+
+    const compileShader = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    };
+
+    const vertexShader = compileShader(gl.VERTEX_SHADER, vertexSource);
+    const fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+    if (!vertexShader || !fragmentShader) return;
+
+    const program = gl.createProgram();
+    if (!program) return;
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
+      return;
+    }
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+    gl.useProgram(program);
+
+    const positionLocation = gl.getAttribLocation(program, "a_position");
+    const resolutionLocation = gl.getUniformLocation(program, "u_resolution");
+    const timeLocation = gl.getUniformLocation(program, "u_time");
+    gl.enableVertexAttribArray(positionLocation);
+    gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frameId = 0;
+    let startTime = performance.now();
+
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+      const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        gl.viewport(0, 0, width, height);
+      }
+    };
+
+    const draw = (now: number) => {
+      resize();
+      gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
+      gl.uniform1f(timeLocation, reduceMotion.matches ? 0 : (now - startTime) / 1000);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      if (!reduceMotion.matches) frameId = window.requestAnimationFrame(draw);
+    };
+
+    const restart = () => {
+      window.cancelAnimationFrame(frameId);
+      startTime = performance.now();
+      frameId = window.requestAnimationFrame(draw);
+    };
+    reduceMotion.addEventListener("change", restart);
+    const resizeObserver = new ResizeObserver(restart);
+    resizeObserver.observe(canvas);
+    restart();
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      reduceMotion.removeEventListener("change", restart);
+      resizeObserver.disconnect();
+      if (buffer) gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
+      gl.deleteShader(vertexShader);
+      gl.deleteShader(fragmentShader);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="brand-webgl-canvas" aria-hidden="true"/>;
+}
+
 function Sidebar({ active, setActive, onLogout, onAddAccount }: { active: PageId; setActive: (p: PageId) => void; onLogout?: () => void; onAddAccount?: () => void }) {
   const { isDark } = useTheme();
   const [acctOpen, setAcctOpen] = useState(false);
@@ -3982,6 +4291,7 @@ function Sidebar({ active, setActive, onLogout, onAddAccount }: { active: PageId
   function switchAccount(accountId: string) {
     localStorage.setItem("treflopay_active_account", accountId);
     setActiveAccountId(accountId);
+    window.dispatchEvent(new Event("treflopay-account-change"));
     setSwitchAccountOpen(false);
     setAcctOpen(false);
     setActive("dashboard");
@@ -4011,7 +4321,7 @@ function Sidebar({ active, setActive, onLogout, onAddAccount }: { active: PageId
   }
 
   return (
-    <aside className={`relative hidden h-full flex-shrink-0 flex-col border-r border-border transition-[width] duration-300 ease-out md:flex ${collapsed ? "w-[76px]" : "w-[280px]"}`} style={{backgroundColor:"var(--sidebar)"}}>
+    <aside className={`relative hidden h-full flex-shrink-0 flex-col border-r border-border transition-[width] duration-300 ease-out lg:flex ${collapsed ? "w-[76px]" : "w-[280px]"}`} style={{backgroundColor:"var(--sidebar)"}}>
       <div className={`flex h-[72px] flex-shrink-0 items-center justify-between border-b border-border transition-all ${collapsed ? "gap-1 px-1" : "px-5"}`}>
         {collapsed ? (
           <img src={trefloIcon} width={32} height={32} alt="Treflo Pay" className="h-8 w-8 flex-shrink-0"/>
@@ -4197,10 +4507,13 @@ const GLOBAL_SEARCH_ITEMS: GlobalSearchItem[] = [
   { label:"Risk controls", description:"Fraud rules, limits, blocklists, and reviews", keywords:"fraud risk velocity dispute", group:"Settings", page:"settings", Icon:Shield, settingsView:"risk" },
 ];
 
-function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDark: boolean; activePage: PageId; setActivePage: (p: PageId) => void; openSettingsView: (view: SettingsView) => void }) {
+function TopNav({ isDark, activePage, setActivePage, openSettingsView, onLogout, onAddAccount }: { isDark: boolean; activePage: PageId; setActivePage: (p: PageId) => void; openSettingsView: (view: SettingsView) => void; onLogout: () => void; onAddAccount: () => void }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
+  const [mobileAccountPickerOpen, setMobileAccountPickerOpen] = useState(false);
+  const [activeAccountId, setActiveAccountId] = useState(() => localStorage.getItem("treflopay_active_account") || "saad");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeSearchIndex, setActiveSearchIndex] = useState(0);
@@ -4225,6 +4538,16 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
   const recentResults = recentSearches.map(label => GLOBAL_SEARCH_ITEMS.find(item => item.label === label)).filter((item): item is GlobalSearchItem => Boolean(item));
   const quickResults = [...recentResults, ...GLOBAL_SEARCH_ITEMS.filter(item => !recentSearches.includes(item.label))].slice(0, 7);
   const searchResults = normalizedSearch ? rankedSearchResults.slice(0, 10) : quickResults;
+  const activeAccount = TREFLO_ACCOUNTS.find(account => account.id === activeAccountId) || TREFLO_ACCOUNTS[0];
+
+  function switchMobileAccount(accountId: string) {
+    localStorage.setItem("treflopay_active_account", accountId);
+    setActiveAccountId(accountId);
+    window.dispatchEvent(new Event("treflopay-account-change"));
+    setMobileAccountPickerOpen(false);
+    setMobileProfileOpen(false);
+    setActivePage("dashboard");
+  }
 
   function openSearchResult(item: GlobalSearchItem) {
     const nextRecent = [item.label, ...recentSearches.filter(label => label !== item.label)].slice(0, 4);
@@ -4241,6 +4564,16 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
   useEffect(() => {
     setActiveSearchIndex(0);
   }, [normalizedSearch, searchOpen]);
+
+  useEffect(() => {
+    const syncAccount = () => setActiveAccountId(localStorage.getItem("treflopay_active_account") || "saad");
+    window.addEventListener("storage", syncAccount);
+    window.addEventListener("treflopay-account-change", syncAccount);
+    return () => {
+      window.removeEventListener("storage", syncAccount);
+      window.removeEventListener("treflopay-account-change", syncAccount);
+    };
+  }, []);
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -4270,11 +4603,13 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
   ];
 
   return (
-    <header className="flex items-center gap-2 border-b border-border bg-background px-4 sm:gap-4 sm:px-8" style={{height:72}}>
-      <button type="button" onClick={() => setMobileNavOpen(open => !open)} aria-label="Open navigation" className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground md:hidden">
-        <PanelRightOpen size={16}/>
+    <header className="flex items-center gap-2 border-b border-border bg-transparent px-4 sm:gap-4 sm:px-8" style={{height:72}}>
+      <button type="button" onClick={() => setMobileNavOpen(open => !open)} aria-label="Open navigation" aria-expanded={mobileNavOpen} className="flex h-11 flex-shrink-0 items-center gap-2 rounded-xl px-1 text-muted-foreground lg:hidden">
+        <Menu size={20}/>
+        <img src={trefloIcon} width={30} height={30} alt="Treflo Pay" className="h-[30px] w-[30px]"/>
       </button>
-      <div className="relative z-30 hidden w-full max-w-[430px] sm:block">
+      {!searchOpen && <button type="button" onClick={() => { setSearchOpen(true); window.setTimeout(() => searchInputRef.current?.focus(), 0); }} aria-label="Open global search" className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground sm:hidden"><Search size={17}/></button>}
+      <div className={`${searchOpen ? "fixed left-4 right-4 top-3 z-[70] block" : "hidden"} w-auto sm:relative sm:left-auto sm:right-auto sm:top-auto sm:z-30 sm:block sm:w-full sm:max-w-[430px]`}>
         <Search size={15} className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${searchOpen ? "text-indigo-500" : "text-muted-foreground"}`}/>
         <input
           ref={searchInputRef}
@@ -4294,7 +4629,8 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
           aria-activedescendant={searchOpen && searchResults[activeSearchIndex] ? `global-search-result-${activeSearchIndex}` : undefined}
           role="combobox"
           autoComplete="off"
-          className={`h-10 w-full rounded-xl border bg-card py-2 pl-10 text-[13px] text-foreground outline-none transition-all placeholder:text-muted-foreground ${searchQuery ? "pr-10" : "pr-16"} ${searchOpen ? "border-foreground/60 shadow-sm" : "border-input hover:border-foreground/30"} focus:border-foreground/60`}
+          className={`h-10 w-full rounded-lg border bg-transparent py-2 pl-10 text-[13px] text-foreground outline-none transition-all placeholder:text-muted-foreground ${searchQuery ? "pr-10" : "pr-16"} ${searchOpen ? "border-foreground/60 shadow-sm" : "border-input hover:border-foreground/30"} focus:border-foreground/60`}
+          style={{ backgroundColor: "transparent" }}
         />
         {searchQuery ? (
           <button type="button" onClick={() => { setSearchQuery(""); setActiveSearchIndex(0); searchInputRef.current?.focus(); }} aria-label="Clear search" className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X size={13}/></button>
@@ -4331,18 +4667,20 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
       </div>
       <div className="flex-1"/>
       <div className="flex items-center gap-2 flex-shrink-0">
-        <button onClick={() => setNotifOpen(o => !o)} className={`relative w-9 h-9 rounded-xl border border-border flex items-center justify-center transition-colors ${notifOpen ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-500" : `text-muted-foreground hover:text-foreground ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"}`}`}>
+        <button onClick={() => setNotifOpen(o => !o)} aria-label="Notifications" className={`relative h-11 w-11 rounded-xl border border-border flex items-center justify-center transition-colors sm:h-9 sm:w-9 ${notifOpen ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-500" : `text-muted-foreground hover:text-foreground ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"}`}`}>
           <Bell size={15}/>
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full border-2 border-background"/>
         </button>
-        <button onClick={() => { setActivePage("help"); setNotifOpen(false); }} className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${activePage === "help" ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-500" : `border-border text-muted-foreground hover:text-foreground ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"}`}`}><HelpCircle size={15}/></button>
+        <button type="button" onClick={() => { setMobileProfileOpen(true); setNotifOpen(false); }} aria-label="Open account menu" className={`flex h-11 w-11 items-center justify-center rounded-xl sm:hidden ${mobileProfileOpen ? "bg-indigo-500/10" : ""}`}><span className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br ${activeAccount.colour} text-[11px] font-bold text-white`}>{activeAccount.initials}</span></button>
+        <button onClick={() => { setActivePage("help"); setNotifOpen(false); }} aria-label="Help and support" className={`hidden h-11 w-11 rounded-xl border items-center justify-center transition-colors sm:flex sm:h-9 sm:w-9 ${activePage === "help" ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-500" : `border-border text-muted-foreground hover:text-foreground ${isDark?"hover:bg-white/[0.04]":"hover:bg-black/[0.04]"}`}`}><HelpCircle size={15}/></button>
         {notifOpen && <NotificationPanel onClose={() => setNotifOpen(false)}/>}
 
         {/* + button with dropdown */}
-        <div className="relative">
+        <div className="relative hidden sm:block">
           <button
             onClick={() => setCreateOpen(o => !o)}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-[18px] leading-none transition-all hover:opacity-90 active:scale-95"
+            aria-label="Open quick actions"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[18px] font-bold leading-none text-white transition-all hover:opacity-90 active:scale-95 sm:h-9 sm:w-9"
             style={{ background: "linear-gradient(135deg,#6366F1,#8B5CF6)", boxShadow: createOpen ? "0 0 0 3px rgba(99,102,241,0.25)" : undefined }}
           >
             <Plus size={17} strokeWidth={2.5}/>
@@ -4383,8 +4721,8 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
       </div>
       {mobileNavOpen && (
         <>
-          <button type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} className="fixed inset-0 top-[72px] z-40 bg-black/25 md:hidden"/>
-          <div className="fixed bottom-0 left-0 top-[72px] z-50 w-[280px] overflow-y-auto border-r border-border bg-sidebar px-3 py-4 shadow-2xl md:hidden">
+          <button type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} className="fixed inset-0 top-[72px] z-40 bg-black/25 lg:hidden"/>
+          <div className="fixed bottom-0 left-0 top-[72px] z-50 w-[min(280px,86vw)] overflow-y-auto border-r border-border bg-sidebar px-3 py-4 shadow-2xl lg:hidden">
             {NAV_GROUPS.map((group, groupIndex) => (
               <div key={group.label ?? groupIndex} className={groupIndex ? "mt-5" : ""}>
                 {group.label && <p className="mb-2 px-3 text-[10px] font-normal uppercase tracking-[0.12em] text-muted-foreground">{group.label}</p>}
@@ -4393,18 +4731,18 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
                     if ("children" in item) {
                       return (
                         <div key={item.id}>
-                          <div className="flex items-center gap-3 px-3 py-2 text-[12px] font-medium text-foreground"><item.Icon size={15} className="text-muted-foreground"/>{item.label}</div>
+                          <div className="flex min-h-11 items-center gap-3 px-3 py-2 text-[13px] font-normal text-sidebar-foreground"><item.Icon size={15} className="text-sidebar-foreground/65"/>{item.label}</div>
                           <div className="space-y-0.5 pl-8">
                             {item.children.map(child => (
-                              <button key={child.id} type="button" onClick={() => { setActivePage(child.id); setMobileNavOpen(false); }} className={`flex w-full items-center rounded-xl px-3 py-2 text-left text-[12px] ${activePage === child.id ? "bg-indigo-500/10 text-indigo-500" : "text-sidebar-foreground/75"}`}>{child.label}</button>
+                              <button key={child.id} type="button" onClick={() => { setActivePage(child.id); setMobileNavOpen(false); }} className={`flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-[13px] transition-colors ${activePage === child.id ? "bg-indigo-500/10 text-indigo-500" : `text-sidebar-foreground/75 ${isDark ? "hover:bg-white/[0.04]" : "hover:bg-black/[0.04]"}`}`}>{child.label}</button>
                             ))}
                           </div>
                         </div>
                       );
                     }
                     return (
-                      <button key={item.id} type="button" onClick={() => { setActivePage(item.id); setMobileNavOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[12px] ${activePage === item.id ? "bg-indigo-500/10 text-indigo-500" : "text-sidebar-foreground/75"}`}>
-                        <item.Icon size={15} className={activePage === item.id ? "text-indigo-500" : "text-muted-foreground"}/>{item.label}
+                      <button key={item.id} type="button" onClick={() => { setActivePage(item.id); setMobileNavOpen(false); }} className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-normal transition-colors ${activePage === item.id ? "bg-indigo-500/10 text-indigo-500" : `text-sidebar-foreground/75 ${isDark ? "hover:bg-white/[0.04]" : "hover:bg-black/[0.04]"}`}`}>
+                        <item.Icon size={15} className={activePage === item.id ? "text-indigo-500" : "text-sidebar-foreground/65"}/>{item.label}
                       </button>
                     );
                   })}
@@ -4414,6 +4752,13 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView }: { isDar
           </div>
         </>
       )}
+      <MobileBottomSheet open={mobileProfileOpen} title="Account" onClose={() => setMobileProfileOpen(false)}>
+        <div className="flex items-center gap-3 rounded-2xl bg-muted/40 p-4"><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${activeAccount.colour} text-[13px] font-bold text-white`}>{activeAccount.initials}</span><div className="min-w-0"><p className="truncate text-[14px] font-semibold text-foreground">{activeAccount.name}</p><p className="mt-0.5 truncate text-[12px] text-muted-foreground">{activeAccount.email}</p><p className="mt-0.5 truncate text-[11px] text-muted-foreground">{activeAccount.workspace}</p></div></div>
+        <div className="mt-4 space-y-1"><button type="button" onClick={() => { setMobileProfileOpen(false); setMobileAccountPickerOpen(true); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-medium text-foreground hover:bg-muted"><RefreshCw size={17} className="text-muted-foreground"/>Switch account<ChevronRight size={16} className="ml-auto text-muted-foreground"/></button><button type="button" onClick={() => { setMobileProfileOpen(false); onLogout(); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-medium text-rose-500 hover:bg-rose-500/10"><LogOut size={17}/>Log out</button></div>
+      </MobileBottomSheet>
+      <MobileBottomSheet open={mobileAccountPickerOpen} title="Switch account" onClose={() => setMobileAccountPickerOpen(false)}>
+        <div className="space-y-1">{TREFLO_ACCOUNTS.map(account => { const selected = account.id === activeAccountId; return <button key={account.id} type="button" onClick={() => switchMobileAccount(account.id)} className={`flex min-h-[64px] w-full items-center gap-3 rounded-xl px-3 text-left ${selected ? "bg-indigo-500/10" : "hover:bg-muted"}`}><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${account.colour} text-[12px] font-bold text-white`}>{account.initials}</span><span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold text-foreground">{account.name}</span><span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{account.email}</span></span>{selected && <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500 text-white"><Check size={13} strokeWidth={3}/></span>}</button>; })}</div><button type="button" onClick={() => { setMobileAccountPickerOpen(false); onAddAccount(); }} className="mt-4 flex min-h-12 w-full items-center gap-3 rounded-xl border border-border px-3 text-left text-[14px] font-medium text-foreground"><UserPlus size={17} className="text-muted-foreground"/>Add another account</button>
+      </MobileBottomSheet>
     </header>
   );
 }
@@ -4483,22 +4828,30 @@ type AuthTimelineStatus = "done" | "in_progress" | "pending";
 
 function AuthBrand({ onboardingTimeline }: { onboardingTimeline?: { label: string; status: AuthTimelineStatus }[] }) {
   const [activeTestimonial, setActiveTestimonial] = useState(0);
+  const [testimonialSwiping, setTestimonialSwiping] = useState(false);
 
   useEffect(() => {
+    let swipeTimer = 0;
     const rotation = window.setInterval(() => {
-      setActiveTestimonial(current => (current + 1) % AUTH_TESTIMONIALS.length);
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setActiveTestimonial(current => (current + 1) % AUTH_TESTIMONIALS.length);
+        return;
+      }
+      setTestimonialSwiping(true);
+      swipeTimer = window.setTimeout(() => {
+        setActiveTestimonial(current => (current + 1) % AUTH_TESTIMONIALS.length);
+        setTestimonialSwiping(false);
+      }, 700);
     }, 4200);
-    return () => window.clearInterval(rotation);
+    return () => {
+      window.clearInterval(rotation);
+      window.clearTimeout(swipeTimer);
+    };
   }, []);
 
   return (
-    <div className="auth-brand-panel hidden lg:flex w-[480px] flex-shrink-0 flex-col justify-between h-full p-7 relative overflow-hidden">
-      {/* Background orbs */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="auth-gradient-orb auth-gradient-orb-one"/>
-        <div className="auth-gradient-orb auth-gradient-orb-two"/>
-        <div className="auth-gradient-orb auth-gradient-orb-three"/>
-      </div>
+    <div className="auth-brand-panel webgl-brand-panel hidden lg:flex w-[480px] flex-shrink-0 flex-col justify-between h-full p-7 relative overflow-hidden">
+      <BrandWebGLGradient/>
 
       {/* AuthLogo */}
       <div className="relative flex items-center gap-3">
@@ -4547,36 +4900,41 @@ function AuthBrand({ onboardingTimeline }: { onboardingTimeline?: { label: strin
         </div>
 
         {/* Auto-rotating testimonial stack */}
-        <div className="max-w-sm pt-5">
-          <div className="relative h-[190px]">
+        <div className="max-w-[390px] pt-8">
+          <div className="relative h-[190px]" style={{ perspective:"1100px" }} aria-live="polite">
             {AUTH_TESTIMONIALS.map((testimonial, index) => {
               const position = (index - activeTestimonial + AUTH_TESTIMONIALS.length) % AUTH_TESTIMONIALS.length;
-              const transforms = ["translateY(0) scale(1)", "translateY(18px) scale(0.98)", "translateY(36px) scale(0.96)"];
+              const isFront = position === 0;
+              const isLeaving = isFront && testimonialSwiping;
+              const transforms = ["translate3d(0,0,0) scale(1)", "translate3d(0,17px,0) scale(0.985)", "translate3d(0,34px,0) scale(0.97)"];
               return (
                 <article
                   key={testimonial.name}
-                  className="absolute inset-x-0 top-0 min-h-[146px] overflow-hidden rounded-[20px] border border-white/70 bg-white/95 p-5 shadow-[0_20px_45px_rgba(15,23,42,0.3)] backdrop-blur-xl transition-all duration-700 ease-out"
+                  className="absolute inset-x-0 top-0 h-[156px] overflow-hidden rounded-[21px] p-5 will-change-transform"
                   style={{
-                    transform: transforms[position],
-                    opacity: position === 0 ? 1 : position === 1 ? 0.88 : 0.7,
+                    background:"radial-gradient(ellipse 155% 235% at 103% -8%, #8a72e7 0%, #6859be 50%, #463f94 100%)",
+                    boxShadow:"0 2px 6.5px rgba(24,13,44,0.3)",
+                    backfaceVisibility:"hidden",
+                    transformStyle:"preserve-3d",
+                    transformOrigin:"50% 0%",
+                    transform: isLeaving ? "translate3d(0, -6px, 20px) rotateX(96deg) scale(0.985)" : transforms[position],
+                    opacity: isLeaving ? 0 : position === 0 ? 1 : position === 1 ? 0.8 : 0.62,
                     zIndex: AUTH_TESTIMONIALS.length - position,
+                    transition: isLeaving
+                      ? "transform 700ms cubic-bezier(0.4,0,0.2,1), opacity 560ms ease"
+                      : position === AUTH_TESTIMONIALS.length - 1
+                        ? "none"
+                        : "transform 560ms cubic-bezier(0.22,1,0.36,1), opacity 460ms ease",
                   }}
                 >
-                  <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-indigo-300 to-transparent"/>
-                  {testimonial.kind === "post" && (
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="text-[15px] font-black text-slate-900">𝕏</span>
-                      <span className="status-tag border-slate-200 bg-slate-100 uppercase text-slate-500">Customer post</span>
-                    </div>
-                  )}
-                  <p className={`${testimonial.kind === "post" ? "mb-4" : "mb-5"} text-[13px] font-medium leading-relaxed text-slate-700`}>
-                    {testimonial.kind === "testimonial" ? `“${testimonial.quote}”` : testimonial.quote}
+                  <p className="h-[63px] text-[13px] font-normal italic leading-[21px] text-white/90">
+                    “{testimonial.quote}”
                   </p>
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-[11px] font-bold text-white shadow-sm ring-2 ring-indigo-100">{testimonial.initials}</div>
+                  <div className="flex items-center gap-2.5 pt-4">
+                    <div className="flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-full bg-[#7c86ff] text-[11px] font-bold text-white">{testimonial.initials}</div>
                     <div>
-                      <p className="text-[12px] font-semibold text-slate-900">{testimonial.name}</p>
-                      <p className="text-[11px] text-slate-500">{testimonial.role}</p>
+                      <p className="text-[12px] font-semibold leading-[18px] text-white">{testimonial.name}</p>
+                      <p className="text-[11px] leading-[16.5px] text-white/70">{testimonial.role}</p>
                     </div>
                   </div>
                 </article>
@@ -4903,7 +5261,7 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
                 <h1 className="text-[24px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>Create your account</h1>
                 <p className="text-[13px] text-gray-500 mb-6">Start your 14-day free trial. No credit card required.</p>
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1.5">First Name</label>
                       <input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="Alex" className={inputCls}/>
@@ -4986,7 +5344,7 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
                   <h1 className="text-[24px] font-bold text-gray-900 mb-1" style={{ fontFamily:"'Geist',sans-serif" }}>Choose your plan</h1>
                   <p className="text-[13px] text-gray-500">14-day free trial on all plans. Cancel anytime.</p>
                 </div>
-                <div className="grid grid-cols-3 gap-4 mb-6">
+                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {PLANS.map(plan => (
                     <button
                       key={plan.id}
@@ -5042,7 +5400,7 @@ function SignupPage({ onLogin, onComplete }: { onLogin: () => void; onComplete: 
                   14-day free trial started · {PLANS.find(p => p.id === selectedPlan)?.name} plan
                 </p>
 
-                <div className="grid grid-cols-3 gap-3 mb-7 text-left">
+                <div className="mb-7 grid grid-cols-1 gap-3 text-left sm:grid-cols-3">
                   {[
                     { icon: ShieldCheck, title: "KYC Verification", desc: "Complete business verification to unlock full features.", color:"text-indigo-500", bg:"bg-indigo-50" },
                     { icon: Users, title: "Invite your team", desc: "Add team members and assign roles and permissions.", color:"text-violet-500", bg:"bg-violet-50" },
@@ -5352,7 +5710,7 @@ function SignupFlowPage({ onLogin, onComplete }: SignupOnboardingProps) {
                 <div><div className="relative"><input value={onboarding.fullName} onChange={event => patchOnboarding({ fullName:event.target.value })} placeholder=" " aria-label="Full legal name" className={floatingInputCls}/><label className={floatingLabelCls}>Full legal name</label></div><p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">Full name as it appears on identification document</p></div>
                 <div><div className="relative"><input value={onboarding.email} onChange={event => patchOnboarding({ email:event.target.value })} type="email" placeholder=" " aria-label="Company email" className={floatingInputCls}/><label className={floatingLabelCls}>Company email</label></div><p className="mt-1.5 text-[11px] leading-[16.5px] text-gray-500">For example 'you@companyname.com'</p></div>
                 <div><div className="relative"><input value={password} onChange={event => setPassword(event.target.value)} type={showPassword ? "text" : "password"} placeholder=" " aria-label="Create password" className={floatingInputCls + " pr-12"}/><label className={floatingLabelCls}>Create password</label><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-indigo-600">{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div>
-                  <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2">{passwordRequirements.map(requirement => <div key={requirement.label} className={`flex items-center gap-1.5 text-[11px] ${!password ? "text-gray-500" : requirement.valid ? "text-emerald-600" : "text-rose-500"}`}><span className={`flex h-3 w-3 items-center justify-center rounded-full ${!password ? "bg-gray-300" : requirement.valid ? "bg-emerald-500" : "bg-rose-500"}`}>{password && (requirement.valid ? <Check size={8} strokeWidth={3} className="text-white"/> : <X size={8} strokeWidth={3} className="text-white"/>)}</span>{requirement.label}</div>)}</div>
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-x-5">{passwordRequirements.map(requirement => <div key={requirement.label} className={`flex items-center gap-1.5 text-[11px] ${!password ? "text-gray-500" : requirement.valid ? "text-emerald-600" : "text-rose-500"}`}><span className={`flex h-3 w-3 items-center justify-center rounded-full ${!password ? "bg-gray-300" : requirement.valid ? "bg-emerald-500" : "bg-rose-500"}`}>{password && (requirement.valid ? <Check size={8} strokeWidth={3} className="text-white"/> : <X size={8} strokeWidth={3} className="text-white"/>)}</span>{requirement.label}</div>)}</div>
                 </div>
                 {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-[11px] text-rose-600"><AlertTriangle size={13}/>{error}</div>}
                 <button type="submit" disabled={loading || !onboarding.fullName || !emailValid || !passwordValid} className={primaryCls} style={primaryStyle}>{loading ? "Creating account…" : "Sign up for free"}</button>
@@ -5566,12 +5924,12 @@ export default function App() {
   return (
     <ThemeCtx.Provider value={{ isDark }}>
       <div
-        className="flex h-screen overflow-hidden"
+        className="treflo-app flex h-dvh overflow-hidden"
         style={{ fontFamily:"'Geist',sans-serif", ...themeStyle, backgroundColor:"var(--background)", color:"var(--foreground)" }}
       >
         <Sidebar active={page} setActive={handlePageChange} onLogout={handleLogout} onAddAccount={addAnotherAccount} />
         <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden">
-          <TopNav isDark={isDark} activePage={page} setActivePage={handlePageChange} openSettingsView={openSettingsView} />
+          <TopNav isDark={isDark} activePage={page} setActivePage={handlePageChange} openSettingsView={openSettingsView} onLogout={handleLogout} onAddAccount={addAnotherAccount} />
           {PAGES[page]}
         </div>
 

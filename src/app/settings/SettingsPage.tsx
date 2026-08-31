@@ -96,8 +96,8 @@ const SETTINGS_GROUPS: Array<{ title: string; items: SettingsItem[] }> = [
   },
 ];
 
-const inputClass = "h-10 w-full rounded-xl border border-border bg-muted/25 px-3 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/60";
-const labelClass = "mb-1.5 block text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground";
+const inputClass = "h-11 w-full rounded-xl border border-border bg-muted/25 px-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/60 sm:h-10 sm:text-[12px]";
+const labelClass = "mb-1.5 block text-[11px] font-medium text-muted-foreground";
 
 function ActionButton({ children, variant = "secondary", onClick, disabled = false }: { children: React.ReactNode; variant?: "primary" | "secondary" | "danger"; onClick?: () => void; disabled?: boolean }) {
   const styles = variant === "primary"
@@ -105,7 +105,7 @@ function ActionButton({ children, variant = "secondary", onClick, disabled = fal
     : variant === "danger"
       ? "border-rose-500/25 bg-rose-500/10 text-rose-500 hover:bg-rose-500/15"
       : "border-border bg-card text-foreground hover:bg-muted";
-  return <button type="button" onClick={onClick} disabled={disabled} className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border px-3 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${styles}`}>{children}</button>;
+  return <button type="button" onClick={onClick} disabled={disabled} className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:text-[11px] ${styles}`}>{children}</button>;
 }
 
 function SaveButton() {
@@ -139,7 +139,7 @@ function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone
 function SectionCard({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card">
-      <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
         <div>
           <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
           {description && <p className="mt-0.5 max-w-2xl text-[11px] leading-relaxed text-muted-foreground">{description}</p>}
@@ -154,21 +154,21 @@ function SectionCard({ title, description, action, children }: { title: string; 
 function DetailShell({ title, description, onBack, children, badge }: { title: string; description: string; onBack: () => void; children: React.ReactNode; badge?: React.ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className="shrink-0 border-b border-border bg-background px-6 py-4 lg:px-8">
+      <div className="shrink-0 border-b border-border bg-background px-4 py-4 sm:px-6 lg:px-8">
         <button type="button" onClick={onBack} className="mb-2 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-500 transition-colors hover:text-indigo-400">
           <ArrowLeft size={12}/>Settings
         </button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-[21px] font-semibold text-foreground" style={{ fontFamily:"'Geist',sans-serif" }}>{title}</h1>
+              <h1 className="text-[20px] font-semibold text-foreground" style={{ fontFamily:"'Geist',sans-serif" }}>{title}</h1>
               {badge}
             </div>
             <p className="mt-1 text-[12px] text-muted-foreground">{description}</p>
           </div>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto px-6 py-6 lg:px-8">
+      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
         <div className="max-w-6xl space-y-5">{children}</div>
       </div>
     </div>
@@ -178,10 +178,10 @@ function DetailShell({ title, description, onBack, children, badge }: { title: s
 function SettingsOverview({ onOpen, isDark, onToggleTheme }: { onOpen: (id: SettingsItem["id"]) => void; isDark: boolean; onToggleTheme: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className="shrink-0 border-b border-border bg-background px-6 py-5 lg:px-8">
+      <div className="shrink-0 border-b border-border bg-background px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
         <div className="flex items-center justify-between gap-5">
           <div>
-            <h1 className="text-[21px] font-semibold text-foreground" style={{ fontFamily:"'Geist',sans-serif" }}>Settings</h1>
+            <h1 className="text-[20px] font-semibold text-foreground" style={{ fontFamily:"'Geist',sans-serif" }}>Settings</h1>
             <p className="mt-1 text-[12px] text-muted-foreground">Configure your organisation, products, access, and operational preferences.</p>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
@@ -200,7 +200,7 @@ function SettingsOverview({ onOpen, isDark, onToggleTheme }: { onOpen: (id: Sett
           </div>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto px-6 py-7 lg:px-8">
+      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
         <div className="mx-auto max-w-6xl space-y-9">
           {SETTINGS_GROUPS.map(group => (
             <section key={group.title}>
@@ -211,7 +211,7 @@ function SettingsOverview({ onOpen, isDark, onToggleTheme }: { onOpen: (id: Sett
                   return (
                     <button key={item.id} type="button" onClick={() => onOpen(item.id)} className="group min-h-[178px] rounded-2xl border border-border bg-card p-5 text-left transition-all hover:-translate-y-0.5 hover:border-indigo-500/40 hover:shadow-sm">
                       <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500 transition-colors group-hover:bg-indigo-500/15"><Icon size={19}/></span>
-                      <span className="mt-5 block text-[15px] font-bold text-foreground">{item.title}</span>
+                      <span className="mt-5 block text-[15px] font-semibold text-foreground">{item.title}</span>
                       <span className="mt-1 block min-h-[38px] text-[12px] leading-relaxed text-muted-foreground">{item.description}</span>
                       <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-indigo-500 transition-all group-hover:gap-2.5">Manage settings <ChevronRight size={14}/></span>
                     </button>
@@ -404,7 +404,7 @@ function BusinessAccountDetails({ kycStatus, onOpenKyc }: { kycStatus: KycStatus
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[12px] font-semibold text-foreground">{step.name}</p>
-                    <Badge tone={complete ? "success" : active ? "info" : "warning"}>{statusLabel}</Badge>
+                    {!kycComplete && <Badge tone={complete ? "success" : active ? "info" : "warning"}>{statusLabel}</Badge>}
                   </div>
                   <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{step.description}</p>
                 </div>
@@ -418,6 +418,14 @@ function BusinessAccountDetails({ kycStatus, onOpenKyc }: { kycStatus: KycStatus
               <ShieldCheck size={15}/>Complete business KYC
             </button>
             <p className="mt-2 text-center text-[10px] text-muted-foreground">Secure verification opens in the Sumsub business KYC dialog.</p>
+          </div>
+        )}
+        {kycComplete && (
+          <div className="border-t border-emerald-500/15 bg-emerald-500/5 p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500"><ShieldCheck size={17}/></span>
+              <div><p className="text-[13px] font-semibold text-foreground">Business verification complete</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">All identity, business, email, and settlement-bank checks are approved. Payments, payouts, settlements, and higher account limits are active.</p><p className="mt-2 text-[10px] font-medium text-emerald-600">Verified on 12 August 2026</p></div>
+            </div>
           </div>
         )}
       </SectionCard>
@@ -439,7 +447,7 @@ function BusinessSettings({ onBack, kycStatus, onOpenKyc }: { onBack: () => void
   const tabs: Array<{ id: BusinessTab; label: string }> = [{ id:"account",label:"Account details" },{ id:"business",label:"Business details" },{ id:"bank",label:"Bank accounts and currencies" },{ id:"tax",label:"Tax details" },{ id:"branding",label:"Branding" }];
   return (
     <DetailShell title="Business" description="Manage the legal, financial, and customer-facing identity of your Treflo Pay account." onBack={onBack}>
-      <div className="flex gap-1 overflow-x-auto border-b border-border">{tabs.map(item => <button key={item.id} onClick={() => setTab(item.id)} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold ${tab === item.id ? "border-indigo-500 text-indigo-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{item.label}</button>)}</div>
+      <div className="flex gap-1 overflow-x-auto border-b border-border" role="tablist">{tabs.map(item => <button key={item.id} onClick={() => setTab(item.id)} className={`min-h-11 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold ${tab === item.id ? "border-indigo-500 text-indigo-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{item.label}</button>)}</div>
       {tab === "account" && <BusinessAccountDetails kycStatus={kycStatus} onOpenKyc={onOpenKyc}/>}
       {tab === "business" && <SectionCard title="Registered business" description="Legal details used for compliance reviews and tax documents." action={<SaveButton/>}><div className="grid gap-4 p-5 md:grid-cols-2"><div><label className={labelClass}>Legal business name</label><input defaultValue="Ardour Labs Private Limited" className={inputClass}/></div><div><label className={labelClass}>Business type</label><select className={inputClass} defaultValue="Private limited company"><option>Private limited company</option><option>LLP</option><option>Partnership</option></select></div><div><label className={labelClass}>CIN</label><input defaultValue="U72900KA2017PTC103112" className={inputClass}/></div><div><label className={labelClass}>Registered address</label><input defaultValue="Bengaluru, Karnataka, India" className={inputClass}/></div></div></SectionCard>}
       {tab === "bank" && <BankAccounts/>}
@@ -530,7 +538,7 @@ function BillingPlans({ onBack }: { onBack: () => void }) {
   return (
     <DetailShell title="Plans and billing" description="Manage subscription costs, payment methods, invoices, and usage." onBack={onBack}>
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <SectionCard title="Growth plan" description="Designed for growing payment teams with automation and API access." action={<Badge tone="success">Active</Badge>}><div className="p-5"><div className="flex items-end gap-1"><span className="text-[27px] font-bold text-foreground">₹7,999</span><span className="pb-1 text-[11px] text-muted-foreground">/ month</span></div><div className="mt-5 grid grid-cols-3 gap-3">{[["Transactions","68,421","100,000"],["Team seats","4","15"],["Webhooks","8","25"]].map(([label,value,limit]) => <div key={label}><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-[12px] font-semibold text-foreground">{value} <span className="font-normal text-muted-foreground">/ {limit}</span></p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-indigo-500" style={{ width:`${Math.min(100, Number(value.replace(",","")) / Number(limit.replace(",","")) * 100)}%` }}/></div></div>)}</div><div className="mt-5 flex gap-2"><ActionButton variant="primary">Change plan</ActionButton><ActionButton>Compare plans</ActionButton></div></div></SectionCard>
+        <SectionCard title="Growth plan" description="Designed for growing payment teams with automation and API access." action={<Badge tone="success">Active</Badge>}><div className="p-5"><div className="flex items-end gap-1"><span className="text-[27px] font-bold text-foreground">₹7,999</span><span className="pb-1 text-[11px] text-muted-foreground">/ month</span></div><div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">{[["Transactions","68,421","100,000"],["Team seats","4","15"],["Webhooks","8","25"]].map(([label,value,limit]) => <div key={label}><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-[12px] font-semibold text-foreground">{value} <span className="font-normal text-muted-foreground">/ {limit}</span></p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-indigo-500" style={{ width:`${Math.min(100, Number(value.replace(",","")) / Number(limit.replace(",","")) * 100)}%` }}/></div></div>)}</div><div className="mt-5 flex gap-2"><ActionButton variant="primary">Change plan</ActionButton><ActionButton>Compare plans</ActionButton></div></div></SectionCard>
         <SectionCard title="Payment method" description="Used for recurring subscription charges."><div className="p-5"><div className="flex items-center gap-3 rounded-xl border border-border bg-muted/25 p-3"><CreditCard size={18} className="text-indigo-500"/><div className="flex-1"><p className="text-[12px] font-semibold text-foreground">Visa ending 4242</p><p className="text-[10px] text-muted-foreground">Expires 09/29</p></div><Badge tone="success">Default</Badge></div><ActionButton><Pencil size={12}/>Update method</ActionButton></div></SectionCard>
       </div>
       <SectionCard title="Invoices" description="Download tax invoices and review payment status." action={<ActionButton><Download size={12}/>Export all</ActionButton>}><div className="overflow-x-auto"><table className="w-full min-w-[650px]"><thead className="bg-muted/35 text-[9px] font-bold uppercase tracking-wider text-muted-foreground"><tr><th className="px-5 py-3 text-left">Invoice</th><th className="px-5 py-3 text-left">Billing period</th><th className="px-5 py-3 text-left">Amount</th><th className="px-5 py-3 text-left">Status</th><th/></tr></thead><tbody>{[["INV-2026-007","Jul 2026","₹9,438.82"],["INV-2026-006","Jun 2026","₹9,438.82"],["INV-2026-005","May 2026","₹9,438.82"]].map(row => <tr key={row[0]} className="border-t border-border first:border-0 text-[11px]"><td className="px-5 py-4 font-mono text-foreground">{row[0]}</td><td className="px-5 py-4 text-muted-foreground">{row[1]}</td><td className="px-5 py-4 font-semibold text-foreground">{row[2]}</td><td className="px-5 py-4"><Badge tone="success">Paid</Badge></td><td className="px-5 py-4 text-right"><button className="font-semibold text-indigo-500 hover:text-indigo-400">Download</button></td></tr>)}</tbody></table></div></SectionCard>
