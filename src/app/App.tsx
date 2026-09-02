@@ -26,6 +26,7 @@ import trefloPayLightLogo from "../../trefloPayLogo_LM.svg";
 import trefloIcon from "../assets/treflo_icon.svg";
 import { SettingsPage as SettingsExperiencePage, type SettingsView } from "./settings/SettingsPage";
 import { OnOffRampPage } from "./onramp/OnOffRampPage";
+import { QRCodeSVG } from "qrcode.react";
 import {
   type KycStatus,
   type OnboardingState,
@@ -431,6 +432,61 @@ function PageLayout({ title, subtitle, actions, children, onBack }: {
   );
 }
 
+function PageDataSkeleton() {
+  return <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Loading page data" aria-busy="true">
+    <div className="flex min-h-[76px] items-center justify-between gap-4 border-b border-border bg-background px-4 py-4 sm:px-6 lg:px-8">
+      <div className="space-y-2"><span className="data-skeleton block h-5 w-40 rounded-lg"/><span className="data-skeleton block h-3 w-64 max-w-[60vw] rounded-md"/></div>
+      <span className="data-skeleton hidden h-9 w-28 rounded-xl sm:block"/>
+    </div>
+    <div className="flex-1 overflow-hidden bg-background p-4 sm:p-6 lg:p-8">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({length:4},(_,index) => <div key={index} className="rounded-2xl border border-border bg-card p-5"><div className="flex items-start justify-between"><span className="data-skeleton h-9 w-9 rounded-xl"/><span className="data-skeleton h-5 w-16 rounded-lg"/></div><span className="data-skeleton mt-5 block h-7 w-28 rounded-lg"/><span className="data-skeleton mt-3 block h-3 w-36 rounded-md"/><span className="data-skeleton mt-5 block h-2 w-full rounded-full"/></div>)}
+      </div>
+      <div className="mt-5 grid gap-4 xl:grid-cols-[1.45fr_1fr]">
+        <div className="rounded-2xl border border-border bg-card p-5"><div className="flex justify-between"><div className="space-y-2"><span className="data-skeleton block h-4 w-36 rounded-md"/><span className="data-skeleton block h-3 w-48 rounded-md"/></div><span className="data-skeleton h-8 w-24 rounded-xl"/></div><div className="mt-7 flex h-52 items-end gap-3">{[45,64,54,78,58,88,72,94,76].map((height,index) => <span key={index} className="data-skeleton flex-1 rounded-t-lg" style={{height:`${height}%`}}/>)}</div></div>
+        <div className="rounded-2xl border border-border bg-card p-5"><span className="data-skeleton block h-4 w-32 rounded-md"/><div className="mt-6 space-y-5">{Array.from({length:5},(_,index) => <div key={index} className="flex items-center gap-3"><span className="data-skeleton h-9 w-9 rounded-xl"/><div className="flex-1 space-y-2"><span className="data-skeleton block h-3 w-3/4 rounded-md"/><span className="data-skeleton block h-2 w-full rounded-full"/></div></div>)}</div></div>
+      </div>
+    </div>
+  </div>;
+}
+
+function PageMotion({ motionKey, children }: { motionKey: string; children: React.ReactNode }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animations: number[] = [];
+    const values = Array.from(root.querySelectorAll<HTMLElement>("p, span")).filter(element => {
+      const className = element.className;
+      const text = element.textContent?.trim() || "";
+      return typeof className === "string" && className.includes("font-bold") && /\d/.test(text) && text.length <= 24 && !element.closest("table, button, [role='dialog'], .status-tag");
+    });
+    values.forEach((element,index) => {
+      const original = element.textContent || "";
+      const match = original.match(/-?\d[\d,]*(?:\.\d+)?/);
+      if (!match) return;
+      const numericText = match[0];
+      const target = Number(numericText.replaceAll(",", ""));
+      if (!Number.isFinite(target) || Math.abs(target) > 1000000000) return;
+      const decimals = numericText.includes(".") ? numericText.split(".")[1].length : 0;
+      const prefix = original.slice(0, match.index);
+      const suffix = original.slice((match.index || 0) + numericText.length);
+      const start = performance.now() + index * 35;
+      const duration = 720;
+      const format = (value: number) => value.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: numericText.includes(",") || Math.abs(target) >= 1000 });
+      const tick = (now: number) => {
+        const progress = Math.max(0, Math.min(1, (now - start) / duration));
+        const eased = 1 - Math.pow(1 - progress, 3);
+        element.textContent = `${prefix}${format(target * eased)}${suffix}`;
+        if (progress < 1) animations.push(requestAnimationFrame(tick)); else element.textContent = original;
+      };
+      animations.push(requestAnimationFrame(tick));
+    });
+    return () => animations.forEach(cancelAnimationFrame);
+  }, [motionKey]);
+  return <div ref={rootRef} className="page-motion-root flex min-h-0 flex-1 overflow-hidden">{children}</div>;
+}
+
 function Btn({ children, variant = "primary", onClick, size = "md", disabled }: {
   children: React.ReactNode;
   variant?: "primary" | "secondary" | "ghost" | "danger";
@@ -472,6 +528,73 @@ function MobileBottomSheet({ open, title, onClose, children }: {
 
 function MobileTableHint() {
   return <p className="border-b border-border bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground sm:hidden">Swipe horizontally to view all columns</p>;
+}
+
+type DateRangeValue = { from: string; to: string };
+
+function downloadCsvFile(fileName: string, headings: Array<string | number>, rows: Array<Array<string | number>>) {
+  const escape = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`;
+  const csv = [headings, ...rows].map(row => row.map(escape).join(",")).join("\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function toDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDisplayDate(value: string) {
+  const normalized = value.split(",").slice(0, value.startsWith("Today") || value.startsWith("Yesterday") ? 1 : 3).join(",");
+  const today = new Date();
+  if (normalized === "Today") return toDateKey(today);
+  if (normalized === "Yesterday") { const date = new Date(today); date.setDate(date.getDate() - 1); return toDateKey(date); }
+  const parsed = new Date(/\d{4}/.test(normalized) ? normalized : `${normalized}, ${today.getFullYear()}`);
+  return Number.isNaN(parsed.getTime()) ? "" : toDateKey(parsed);
+}
+
+function DateRangePicker({ value, onChange, label = "Date range" }: { value: DateRangeValue; onChange: (value: DateRangeValue) => void; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [cursor, setCursor] = useState(() => {
+    const base = value.from ? new Date(`${value.from}T00:00:00`) : new Date();
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  });
+  const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const years = Array.from({ length: 9 }, (_, index) => new Date().getFullYear() - 4 + index);
+  const pick = (key: string) => setDraft(current => !current.from || current.to ? { from: key, to: "" } : key < current.from ? { from: key, to: current.from } : { from: current.from, to: key });
+  const setPreset = (days: number) => { const to = new Date(); const from = new Date(); from.setDate(to.getDate() - days + 1); setDraft({ from: toDateKey(from), to: toDateKey(to) }); setCursor(new Date(from.getFullYear(), from.getMonth(), 1)); };
+  const calendar = (month: Date) => {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const start = new Date(first); start.setDate(1 - first.getDay());
+    return <div className="min-w-[280px] flex-1">
+      <p className="mb-3 text-center text-[13px] font-semibold text-foreground">{monthNames[month.getMonth()]} {month.getFullYear()}</p>
+      <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-muted-foreground">{["Su","Mo","Tu","We","Th","Fr","Sa"].map(day => <span key={day} className="py-1">{day}</span>)}</div>
+      <div className="grid grid-cols-7">{Array.from({ length: 42 }, (_, index) => { const date = new Date(start); date.setDate(start.getDate() + index); const key = toDateKey(date); const muted = date.getMonth() !== month.getMonth(); const selected = key === draft.from || key === draft.to; const inRange = Boolean(draft.from && draft.to && key > draft.from && key < draft.to); return <button key={key} type="button" onClick={() => pick(key)} className={`h-9 text-[12px] transition-colors ${selected ? "rounded-lg bg-indigo-500 font-semibold text-white" : inRange ? "bg-indigo-500/10 text-indigo-600" : muted ? "text-muted-foreground/40 hover:bg-muted" : "text-foreground hover:rounded-lg hover:bg-muted"}`}>{date.getDate()}</button>; })}</div>
+    </div>;
+  };
+  const display = value.from ? `${value.from}${value.to ? ` – ${value.to}` : ""}` : label;
+  return <>
+    <button type="button" onClick={() => { setDraft(value); setOpen(true); }} className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-[12px] font-medium text-foreground hover:bg-muted"><Calendar size={13}/><span className="max-w-[180px] truncate">{display}</span><ChevronDown size={12} className="text-muted-foreground"/></button>
+    {open && <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="Choose date range">
+      <button type="button" className="absolute inset-0" aria-label="Close calendar" onClick={() => setOpen(false)}/>
+      <div className="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-border bg-card shadow-2xl sm:max-w-[720px] sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><p className="text-[15px] font-semibold text-foreground">Choose a date range</p><p className="mt-0.5 text-[11px] text-muted-foreground">Select a start date, then an end date.</p></div><button type="button" onClick={() => setOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted"><X size={17}/></button></div>
+        <div className="flex flex-wrap gap-2 border-b border-border px-5 py-3">{[[1,"Today"],[7,"Last 7 days"],[30,"Last 30 days"],[90,"Last 90 days"]].map(([days,text]) => <button key={text} type="button" onClick={() => setPreset(days as number)} className="rounded-lg border border-border px-3 py-1.5 text-[11px] font-medium text-foreground hover:border-indigo-500/40 hover:bg-indigo-500/5">{text}</button>)}</div>
+        <div className="flex items-center justify-between gap-3 px-5 pt-4"><button type="button" aria-label="Previous month" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth()-1, 1))} className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-foreground hover:bg-muted"><ChevronRight size={16} className="rotate-180"/></button><div className="flex gap-2"><select aria-label="Month" value={cursor.getMonth()} onChange={event => setCursor(new Date(cursor.getFullYear(), Number(event.target.value), 1))} className="h-9 rounded-xl border border-border bg-card px-3 text-[12px] text-foreground">{monthNames.map((month,index) => <option key={month} value={index}>{month}</option>)}</select><select aria-label="Year" value={cursor.getFullYear()} onChange={event => setCursor(new Date(Number(event.target.value), cursor.getMonth(), 1))} className="h-9 rounded-xl border border-border bg-card px-3 text-[12px] text-foreground">{years.map(year => <option key={year}>{year}</option>)}</select></div><button type="button" aria-label="Next month" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth()+1, 1))} className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-foreground hover:bg-muted"><ChevronRight size={16}/></button></div>
+        <div className="flex gap-5 overflow-x-auto p-5">{calendar(cursor)}{calendar(new Date(cursor.getFullYear(), cursor.getMonth()+1, 1))}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4"><p className="text-[12px] text-muted-foreground">{draft.from || "Start date"} <span className="mx-1">→</span> {draft.to || "End date"}</p><div className="flex gap-2"><button type="button" onClick={() => setDraft({from:"",to:""})} className="h-9 rounded-xl px-3 text-[12px] font-medium text-muted-foreground hover:bg-muted">Clear</button><button type="button" disabled={!draft.from || !draft.to} onClick={() => { onChange(draft); setOpen(false); }} className="h-9 rounded-xl bg-indigo-500 px-4 text-[12px] font-semibold text-white disabled:opacity-40">Apply range</button></div></div>
+      </div>
+    </div>}
+  </>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -573,20 +696,28 @@ function EmptyMetricCard({ label, value, Icon, unavailable = false }: { label: s
 }
 
 function MiniVolumeBars({ current, previous, accent }: { current: number; previous: number; accent: "emerald" | "violet" }) {
+  const [entered, setEntered] = useState(false);
   const maximum = Math.max(current, previous, 1);
-  const heightFor = (value: number) => value === 0 ? 6 : Math.max(12, Math.round((value / maximum) * 52));
+  const heightFor = (value: number) => value === 0 ? 0 : Math.max(12, Math.round((value / maximum) * 52));
   const formatValue = (value: number) => `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const bars = [
     { label: "Previous month", value: previous, className: "bg-muted-foreground/20" },
     { label: "Current period", value: current, className: accent === "emerald" ? "bg-emerald-500" : "bg-violet-600" },
   ];
 
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setEntered(true); return; }
+    setEntered(false);
+    const timer = window.setTimeout(() => setEntered(true), 90);
+    return () => window.clearTimeout(timer);
+  }, [current, previous]);
+
   return (
     <div className="flex h-[58px] shrink-0 items-end gap-1.5" role="img" aria-label={`Current volume ${formatValue(current)}, previous month ${formatValue(previous)}`}>
-      {bars.map(bar => (
+      {bars.map((bar, index) => (
         <span key={bar.label} title={`${bar.label}: ${formatValue(bar.value)}`} className="group/volume relative flex h-[58px] w-6 items-end">
           <span className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-[10px] font-medium text-background shadow-lg group-hover/volume:block">{bar.label}: {formatValue(bar.value)}</span>
-          <span className={`block w-6 origin-bottom rounded-[4px] transition-[height,transform,opacity] duration-500 ease-out group-hover/volume:scale-x-105 ${bar.className}`} style={{ height: `${heightFor(bar.value)}px` }}/>
+          <span className={`dashboard-volume-bar block w-6 origin-bottom rounded-[4px] transition-[height,transform,opacity] duration-1000 ease-out group-hover/volume:scale-x-105 ${bar.className}`} style={{ height: entered ? `${heightFor(bar.value)}px` : "0px", transitionDelay: entered ? `${index * 110}ms` : "0ms" }}/>
         </span>
       ))}
     </div>
@@ -705,13 +836,15 @@ function DashboardTransactionWidget({ onViewAll }: { onViewAll?: (tab: Dashboard
 function TransactionTableWidget({ limit }: { limit?: number }) {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ from: "", to: "" });
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<"newest" | "amount-high" | "amount-low">("newest");
   const { isDark } = useTheme();
 
   const filtered = [...TRANSACTIONS]
     .filter(t => statusFilter === "all" || t.status === statusFilter)
-    .filter(t => !search || t.customer.toLowerCase().includes(search.toLowerCase()) || t.id.includes(search))
+    .filter(t => { const key = parseDisplayDate(t.date); return (!dateRange.from || key >= dateRange.from) && (!dateRange.to || key <= dateRange.to); })
+    .filter(t => !search || `${t.id} ${t.customer} ${t.email} ${t.method} ${t.status} ${t.gateway} ${t.settlement}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => sortOrder === "amount-high" ? b.amount - a.amount : sortOrder === "amount-low" ? a.amount - b.amount : 0)
     .slice(0, limit);
 
@@ -737,19 +870,14 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
             </div>
           )}
           <button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-3 text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button>
-          <div className={`hidden items-center gap-0.5 rounded-xl border border-border p-1 sm:flex ${isDark ? "bg-white/[0.03]" : "bg-muted/40"}`}>
-            {(["all","success","pending","failed","refunded"] as const).map(s => (
-              <button
-                key={s}
-                onClick={() => setStatusFilter(s)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold capitalize transition-colors ${statusFilter === s ? "bg-indigo-500 text-white" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                {s === "all" ? "All" : s}
-                <span className="ml-1 opacity-60">{counts[s as keyof typeof counts]}</span>
-              </button>
-            ))}
-          </div>
-          <span className="hidden sm:inline-flex"><Btn variant="secondary" size="sm"><Download size={12} />Export</Btn></span>
+          {!limit && <div className="hidden items-center gap-2 sm:flex">
+            <DateRangePicker value={dateRange} onChange={setDateRange}/>
+            <select aria-label="Filter transaction status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className={`h-9 rounded-xl border border-border px-3 text-[12px] capitalize text-foreground outline-none focus:border-foreground/60 ${isDark ? "bg-white/[0.03]" : "bg-card"}`}>
+              {(["all","success","pending","failed","refunded"] as const).map(status => <option key={status} value={status}>{status === "all" ? `All statuses (${counts.all})` : `${status[0].toUpperCase()+status.slice(1)} (${counts[status]})`}</option>)}
+            </select>
+            <select aria-label="Sort transactions" value={sortOrder} onChange={event => setSortOrder(event.target.value as typeof sortOrder)} className="h-9 rounded-xl border border-border bg-card px-3 text-[12px] text-foreground outline-none focus:border-foreground/60"><option value="newest">Newest first</option><option value="amount-high">Amount: high to low</option><option value="amount-low">Amount: low to high</option></select>
+          </div>}
+          <span className="hidden sm:inline-flex"><Btn variant="secondary" size="sm" onClick={() => downloadCsvFile(`${limit ? "recent-" : ""}transactions.csv`, ["Transaction ID","Customer","Email","Amount","Method","Status","Date","Gateway","Settlement"], filtered.map(tx => [tx.id,tx.customer,tx.email,tx.amount,tx.method,tx.status,tx.date,tx.gateway,tx.settlement]))}><Download size={12} />Export CSV</Btn></span>
         </div>
       </div>
       <div className="overflow-x-auto">
@@ -799,6 +927,7 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
         {limit && <button className="text-[12px] text-indigo-500 hover:text-indigo-400 font-semibold flex items-center gap-1">View all <ChevronRight size={12} /></button>}
       </div>
       <MobileBottomSheet open={mobileFiltersOpen} title="Filter and sort" onClose={() => setMobileFiltersOpen(false)}>
+        <div className="mb-5"><p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Date range</p><DateRangePicker value={dateRange} onChange={setDateRange}/></div>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Status</p>
           <div className="mt-2 space-y-1">
@@ -811,7 +940,8 @@ function TransactionTableWidget({ limit }: { limit?: number }) {
             {([['newest','Newest first'],['amount-high','Amount: high to low'],['amount-low','Amount: low to high']] as const).map(([value,label]) => <button key={value} type="button" onClick={() => setSortOrder(value)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[14px] ${sortOrder === value ? "bg-indigo-500/10 font-semibold text-indigo-500" : "text-foreground hover:bg-muted"}`}>{label}{sortOrder === value && <Check size={16}/>}</button>)}
           </div>
         </div>
-        <button type="button" onClick={() => setMobileFiltersOpen(false)} className="mt-6 h-12 w-full rounded-xl bg-indigo-500 text-[14px] font-semibold text-white">Show {filtered.length} results</button>
+        <button type="button" onClick={() => { downloadCsvFile("transactions.csv", ["Transaction ID","Customer","Email","Amount","Method","Status","Date","Gateway","Settlement"], filtered.map(tx => [tx.id,tx.customer,tx.email,tx.amount,tx.method,tx.status,tx.date,tx.gateway,tx.settlement])); setMobileFiltersOpen(false); }} className="mt-6 h-11 w-full rounded-xl border border-border text-[13px] font-semibold text-foreground"><Download size={14} className="mr-2 inline"/>Export {filtered.length} rows</button>
+        <button type="button" onClick={() => setMobileFiltersOpen(false)} className="mt-2 h-12 w-full rounded-xl bg-indigo-500 text-[14px] font-semibold text-white">Show {filtered.length} results</button>
       </MobileBottomSheet>
     </div>
   );
@@ -1250,21 +1380,26 @@ function DashboardPage({ onViewAllTransactions, isInitialAccount = false, kycSta
 // PAYIN TABLE WIDGET
 // ─────────────────────────────────────────────────────────────────────────────
 
-function WalletPage({ onAddMoney }: { onAddMoney: () => void }) {
+function WalletPage({ onAddMoney, balance }: { onAddMoney: () => void; balance: number }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const dailyLimit = 1000000; const usedToday = 232500; const usage = Math.round((usedToday / dailyLimit) * 100);
   const rows = WALLET_TXN.filter(row => (filter === "all" || row.type === filter) && `${row.id} ${row.desc}`.toLowerCase().includes(query.toLowerCase()));
-  return <PageLayout title="Wallet" subtitle="Balance, limits, and wallet activity" actions={<Btn variant="secondary" size="sm" onClick={onAddMoney}><Plus size={13}/>Add money</Btn>}>
+  return <PageLayout title="Wallet" subtitle="Balance, limits, and wallet activity">
     <div className="space-y-4 sm:space-y-5">
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-10">
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-foreground">Total balance</p>
-            <p className="mt-2 text-[28px] font-bold leading-none text-foreground sm:text-[32px]" style={{fontFamily:"'Geist',sans-serif"}}>₹12,45,250</p>
+            <div className="flex items-end justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium text-foreground">Total balance</p>
+                <p className="mt-2 truncate text-[28px] font-bold leading-none text-foreground sm:text-[32px]" style={{fontFamily:"'Geist',sans-serif"}}>{fmtINR(balance)}</p>
+              </div>
+              <Btn variant="primary" onClick={onAddMoney}><Plus size={14}/>Add money</Btn>
+            </div>
             <p className="mt-2 text-[12px] text-muted-foreground">Available for payouts and transfers</p>
-            <div className="mt-7 max-w-2xl">
+            <div className="mt-7 w-full">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]"><span className="font-medium text-foreground">Daily payout limit</span><span className="text-muted-foreground">{fmtINR(usedToday)} of {fmtINR(dailyLimit)}</span></div>
               <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-violet-600 transition-[width] duration-500 ease-out" style={{width:`${usage}%`}}/></div>
               <div className="mt-2 flex justify-between gap-3 text-[11px] text-muted-foreground"><span>{usage}% used today</span><span>{fmtINR(dailyLimit - usedToday)} remaining</span></div>
@@ -1289,10 +1424,121 @@ function WalletPage({ onAddMoney }: { onAddMoney: () => void }) {
   </PageLayout>;
 }
 
-function AddMoneyPage({ onBack }: { onBack: () => void }) {
-  const [amount, setAmount] = useState(""); const [method, setMethod] = useState("NEFT"); const [submitted, setSubmitted] = useState(false);
-  if (submitted) return <PageLayout title="Add money" subtitle="Bank transfer instructions" onBack={onBack}><div className="max-w-xl mx-auto mt-10 bg-card border border-border rounded-2xl p-7"><CheckCircle2 size={28} className="text-emerald-500"/><p className="mt-4 text-[18px] font-bold text-foreground">Load request created</p><p className="mt-2 text-[13px] text-muted-foreground">Transfer {fmtINR(Number(amount))} to the account below and include your reference to reconcile it automatically.</p><div className="mt-5 rounded-xl bg-muted/40 border border-border p-4 space-y-2 text-[12px]">{[["Beneficiary", "Treflo Pay Wallet"], ["Account", "04321987654321"], ["IFSC", "HDFC0000001"], ["Reference", "LOAD-240709-841"]].map(([label, value]) => <div key={label} className="flex justify-between"><span className="text-muted-foreground">{label}</span><span className="font-semibold text-foreground">{value}</span></div>)}</div><Btn variant="primary" size="sm" onClick={onBack}>Done</Btn></div></PageLayout>;
-  return <PageLayout title="Add money" subtitle="Create a bank-transfer load request" onBack={onBack}><div className="max-w-xl bg-card border border-border rounded-2xl p-6"><p className="text-[14px] font-bold text-foreground">Load wallet balance</p><p className="mt-1 text-[12px] text-muted-foreground">Funds are credited after we verify the incoming bank transfer.</p><div className="mt-6"><label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Amount</label><div className="mt-1 flex items-center rounded-xl border border-border bg-muted/30 px-3"><span className="text-muted-foreground">₹</span><input value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ""))} placeholder="0" inputMode="numeric" className="h-11 flex-1 bg-transparent px-2 text-[16px] font-semibold outline-none"/></div></div><div className="mt-4"><label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Transfer method</label><div className="mt-2 grid grid-cols-3 gap-2">{["NEFT", "IMPS", "RTGS"].map(option => <button key={option} onClick={() => setMethod(option)} className={`h-10 rounded-xl border text-[12px] font-semibold ${method === option ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-muted"}`}>{option}</button>)}</div></div><div className="mt-6 rounded-xl bg-muted/40 p-4 text-[11px] text-muted-foreground">{method === "IMPS" ? "IMPS loads are usually credited within minutes." : `${method} loads are reconciled after bank confirmation.`}</div><div className="mt-6 flex justify-end gap-2"><Btn variant="secondary" onClick={onBack}>Cancel</Btn><Btn variant="primary" onClick={() => setSubmitted(true)} disabled={!Number(amount)}>Create load request</Btn></div></div></PageLayout>;
+type AddMoneyMethod = "upi" | "qr" | "bank";
+type AddMoneyStage = "amount" | "method" | "processing" | "success" | "failure";
+
+const flowPrimaryClass = "flex h-[52px] w-full items-center justify-center gap-2 rounded-xl px-5 text-[14px] font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none";
+const flowPrimaryStyle = { background:"linear-gradient(135deg,#6366F1,#8B5CF6)" };
+
+function FlowPrimaryButton({ children, onClick, disabled = false, type = "button" }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit" }) {
+  return <button type={type} onClick={onClick} disabled={disabled} className={flowPrimaryClass} style={flowPrimaryStyle}>{children}</button>;
+}
+
+function AddMoneyPage({ onBack, currentBalance, onComplete }: { onBack: () => void; currentBalance: number; onComplete: (amount: number) => void }) {
+  const [stage, setStage] = useState<AddMoneyStage>("amount");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<AddMoneyMethod>("upi");
+  const [bankRail, setBankRail] = useState("IMPS");
+  const [selectedApp, setSelectedApp] = useState("Google Pay");
+  const [error, setError] = useState("");
+  const [qrSeconds, setQrSeconds] = useState(300);
+  const creditedRef = useRef(false);
+  const numericAmount = Number(amount);
+  const maximum = method === "bank" ? 1000000 : 100000;
+  const reference = "LOAD-260901-841";
+  const qrExpired = qrSeconds <= 0;
+  const qrValue = `upi://pay?pa=wallet@treflo&pn=Treflo%20Pay&am=${numericAmount.toFixed(2)}&cu=INR&tr=${reference}`;
+
+  useEffect(() => {
+    if (stage !== "method" || method !== "qr" || qrExpired) return;
+    const timer = window.setInterval(() => setQrSeconds(seconds => Math.max(0, seconds - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [stage, method, qrExpired]);
+
+  useEffect(() => {
+    if (stage !== "processing") return;
+    const timer = window.setTimeout(() => {
+      if (!creditedRef.current) { creditedRef.current = true; onComplete(numericAmount); }
+      setStage("success");
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [stage, numericAmount, onComplete]);
+
+  function validateAmount(enforceMethodLimit = true) {
+    if (!numericAmount) return "Enter an amount to continue.";
+    if (numericAmount < 100) return "Minimum add-money amount is ₹100.";
+    const limit = enforceMethodLimit ? maximum : 1000000;
+    if (numericAmount > limit) return `Maximum for this method is ${fmtINR(limit)}.`;
+    return "";
+  }
+
+  function continueToMethod() {
+    const message = validateAmount(false);
+    setError(message);
+    if (!message) { if (numericAmount > 100000) setMethod("bank"); setStage("method"); }
+  }
+
+  function startPayment() {
+    const message = validateAmount();
+    if (method === "qr" && qrExpired) { setError("This QR code has expired. Generate a new code to continue."); return; }
+    setError(message);
+    if (!message) setStage("processing");
+  }
+
+  function restart() {
+    creditedRef.current = false; setStage("amount"); setAmount(""); setMethod("upi"); setError(""); setQrSeconds(300);
+  }
+
+  const step = stage === "amount" ? 1 : stage === "method" ? 2 : 3;
+  const methodCopy: Record<AddMoneyMethod, { title: string; description: string; Icon: typeof Smartphone }> = {
+    upi: { title:"UPI apps", description:"Open a supported UPI app and approve securely.", Icon:Smartphone },
+    qr: { title:"Scan QR code", description:"Scan a one-time QR with any UPI app.", Icon:QrCode },
+    bank: { title:"Bank transfer", description:"Transfer using IMPS, NEFT, or RTGS.", Icon:Banknote },
+  };
+
+  return <PageLayout title="Add money" subtitle="Add funds securely to your Treflo Pay wallet" onBack={onBack}>
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="mb-5 flex items-center gap-2" aria-label={`Step ${step} of 3`}>
+        {["Amount","Payment method","Confirmation"].map((label,index) => <div key={label} className="flex min-w-0 flex-1 items-center gap-2"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${step > index + 1 ? "bg-emerald-500 text-white" : step === index + 1 ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground"}`}>{step > index + 1 ? <Check size={13}/> : index + 1}</span><span className={`hidden truncate text-[12px] sm:block ${step === index + 1 ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{label}</span>{index < 2 && <span className="h-px min-w-3 flex-1 bg-border"/>}</div>)}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="overflow-hidden rounded-2xl border border-border bg-card">
+          {stage === "amount" && <div className="p-5 sm:p-7">
+            <p className="text-[18px] font-semibold text-foreground">How much would you like to add?</p>
+            <p className="mt-1 text-[12px] text-muted-foreground">Available balance updates after payment confirmation.</p>
+            <div className={`mt-7 flex items-center rounded-2xl border bg-background px-4 transition-colors ${error ? "border-rose-500" : "border-border focus-within:border-foreground/60"}`}><span className="text-[24px] font-medium text-muted-foreground">₹</span><input autoFocus value={amount} onChange={event => { setAmount(event.target.value.replace(/\D/g, "")); setError(""); }} onKeyDown={event => { if (event.key === "Enter") continueToMethod(); }} placeholder="0" inputMode="numeric" aria-label="Amount to add" className="h-[72px] min-w-0 flex-1 bg-transparent px-3 text-[28px] font-semibold text-foreground outline-none placeholder:text-muted-foreground/40"/></div>
+            {error ? <p className="mt-2 flex items-center gap-1.5 text-[12px] text-rose-500"><AlertCircle size={13}/>{error}</p> : <p className="mt-2 text-[11px] text-muted-foreground">Minimum ₹100 · UPI limit ₹1,00,000 per transaction</p>}
+            <div className="mt-5 grid grid-cols-4 gap-2">{[500,1000,5000,10000].map(value => <button type="button" key={value} onClick={() => { setAmount(String(value)); setError(""); }} className="min-h-10 rounded-xl border border-border bg-muted/20 text-[12px] font-medium text-foreground hover:border-indigo-500/30 hover:bg-indigo-500/5">+{fmtINR(value)}</button>)}</div>
+            <div className="mt-7"><FlowPrimaryButton onClick={continueToMethod} disabled={!amount}>Continue <ChevronRight size={15}/></FlowPrimaryButton></div>
+          </div>}
+
+          {stage === "method" && <div>
+            <div className="border-b border-border p-5 sm:p-7"><div className="flex items-center justify-between gap-4"><div><p className="text-[18px] font-semibold text-foreground">Choose how to pay</p><p className="mt-1 text-[12px] text-muted-foreground">Use UPI or transfer directly from your bank.</p></div><button type="button" onClick={() => { setStage("amount"); setError(""); }} className="text-[12px] font-semibold text-indigo-500 hover:text-indigo-400">Edit amount</button></div><div className="mt-5 grid gap-2 sm:grid-cols-3">{(Object.entries(methodCopy) as Array<[AddMoneyMethod, typeof methodCopy[AddMoneyMethod]]>).map(([id,item]) => <button key={id} type="button" onClick={() => { setMethod(id); setError(""); }} className={`flex min-h-[76px] items-start gap-3 rounded-xl border p-3 text-left transition-colors ${method === id ? "border-indigo-500 bg-indigo-500/5 ring-1 ring-indigo-500/20" : "border-border hover:bg-muted/35"}`}><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${method === id ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground"}`}><item.Icon size={17}/></span><span><span className="block text-[12px] font-semibold text-foreground">{item.title}</span><span className="mt-0.5 block text-[10px] leading-4 text-muted-foreground">{item.description}</span></span></button>)}</div></div>
+
+            <div className="p-5 sm:p-7">
+              {method === "upi" && <div><p className="text-[13px] font-semibold text-foreground">Select a UPI app</p><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{["Google Pay","PhonePe","Paytm","BHIM"].map(app => <button type="button" key={app} onClick={() => setSelectedApp(app)} className={`min-h-12 rounded-xl border px-3 text-[12px] font-medium ${selectedApp === app ? "border-indigo-500 bg-indigo-500/5 text-indigo-500" : "border-border text-foreground hover:bg-muted"}`}>{app}</button>)}</div><div className="mt-4 flex items-start gap-2 rounded-xl bg-muted/35 p-3 text-[11px] leading-5 text-muted-foreground"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-500"/>You will approve {fmtINR(numericAmount)} inside {selectedApp}. Never enter your UPI PIN on Treflo Pay.</div></div>}
+
+              {method === "qr" && <div className="flex flex-col items-center text-center"><div className={`rounded-2xl border bg-white p-4 ${qrExpired ? "border-rose-200 opacity-45" : "border-gray-200"}`}><QRCodeSVG value={qrValue} size={188} level="M" marginSize={1}/></div><p className="mt-4 text-[13px] font-semibold text-foreground">Scan and pay {fmtINR(numericAmount)}</p><p className={`mt-1 text-[11px] ${qrExpired ? "text-rose-500" : "text-muted-foreground"}`}>{qrExpired ? "QR code expired" : `Expires in ${Math.floor(qrSeconds / 60)}:${String(qrSeconds % 60).padStart(2,"0")}`}</p>{qrExpired && <button type="button" onClick={() => { setQrSeconds(300); setError(""); }} className="mt-3 text-[12px] font-semibold text-indigo-500">Generate new QR code</button>}<p className="mt-3 max-w-sm text-[11px] leading-5 text-muted-foreground">Open any UPI app, scan this one-time code, and pay the exact amount. Duplicate payments are automatically flagged for review.</p></div>}
+
+              {method === "bank" && <div><div className="grid grid-cols-3 gap-2">{["IMPS","NEFT","RTGS"].map(rail => <button type="button" key={rail} onClick={() => setBankRail(rail)} disabled={rail === "RTGS" && numericAmount < 200000} className={`min-h-11 rounded-xl border text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${bankRail === rail ? "border-indigo-500 bg-indigo-500/5 text-indigo-500" : "border-border text-foreground"}`}>{rail}</button>)}</div><div className="mt-4 divide-y divide-border rounded-xl border border-border bg-muted/20 px-4">{[["Beneficiary","Treflo Pay Wallet"],["Account number","04321987654321"],["IFSC","HDFC0000001"],["Reference",reference]].map(([label,value]) => <div key={label} className="flex items-center justify-between gap-4 py-3"><span className="text-[11px] text-muted-foreground">{label}</span><span className="text-right text-[12px] font-semibold text-foreground">{value}</span></div>)}</div><p className="mt-3 text-[11px] leading-5 text-muted-foreground">Include the reference exactly. {bankRail === "IMPS" ? "IMPS is usually credited within minutes." : bankRail === "NEFT" ? "NEFT is credited after bank confirmation." : "RTGS is available for transfers of ₹2,00,000 or more."}</p></div>}
+
+              {error && <p className="mt-4 flex items-center gap-1.5 text-[12px] text-rose-500"><AlertCircle size={13}/>{error}</p>}
+              <div className="mt-6"><FlowPrimaryButton onClick={startPayment} disabled={method === "qr" && qrExpired}>{method === "upi" ? `Continue with ${selectedApp}` : method === "qr" ? "I’ve completed the payment" : "I’ve made the bank transfer"}<ChevronRight size={15}/></FlowPrimaryButton></div>
+            </div>
+          </div>}
+
+          {stage === "processing" && <div className="flex min-h-[430px] flex-col items-center justify-center p-7 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/10"><RefreshCw size={25} className="animate-spin text-indigo-500"/></span><h2 className="mt-5 text-[20px] font-semibold text-foreground">Confirming your payment</h2><p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">Please wait while we confirm {fmtINR(numericAmount)} with the payment network. Do not close this page.</p><button type="button" onClick={() => setStage("failure")} className="mt-8 text-[12px] font-semibold text-muted-foreground hover:text-rose-500">Cancel payment</button></div>}
+
+          {stage === "success" && <div className="flex min-h-[430px] flex-col items-center justify-center p-7 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10"><CheckCircle2 size={28} className="text-emerald-500"/></span><h2 className="mt-5 text-[20px] font-semibold text-foreground">Money added successfully</h2><p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">{fmtINR(numericAmount)} is now available in your Treflo Pay wallet.</p><div className="mt-5 w-full max-w-sm divide-y divide-border rounded-xl border border-border bg-muted/20 px-4 text-left">{[["Reference",reference],["Method",method === "upi" ? selectedApp : method === "qr" ? "UPI QR" : bankRail],["Status","Completed"]].map(([label,value]) => <div key={label} className="flex justify-between gap-4 py-3 text-[11px]"><span className="text-muted-foreground">{label}</span><span className="font-semibold text-foreground">{value}</span></div>)}</div><div className="mt-6 w-full max-w-sm"><FlowPrimaryButton onClick={onBack}>Back to wallet</FlowPrimaryButton><button type="button" onClick={restart} className="mt-3 h-10 w-full text-[12px] font-semibold text-indigo-500">Add more money</button></div></div>}
+
+          {stage === "failure" && <div className="flex min-h-[430px] flex-col items-center justify-center p-7 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/10"><AlertCircle size={27} className="text-rose-500"/></span><h2 className="mt-5 text-[20px] font-semibold text-foreground">Payment not completed</h2><p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">No money was added or debited by Treflo Pay. If your bank shows a debit, it will be reconciled automatically.</p><div className="mt-6 w-full max-w-sm"><FlowPrimaryButton onClick={() => setStage("method")}>Try another method</FlowPrimaryButton><button type="button" onClick={onBack} className="mt-3 h-10 w-full text-[12px] font-semibold text-muted-foreground">Back to wallet</button></div></div>}
+        </section>
+
+        <aside className="h-fit rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-4"><p className="text-[13px] font-semibold text-foreground">Wallet summary</p><div className="mt-4 space-y-3">{[["Current balance",fmtINR(stage === "success" ? Math.max(0, currentBalance - numericAmount) : currentBalance)],["Adding",numericAmount ? fmtINR(numericAmount) : "—"],["Balance after payment",numericAmount ? fmtINR(stage === "success" ? currentBalance : currentBalance + numericAmount) : "—"]].map(([label,value]) => <div key={label} className="flex items-center justify-between gap-3 text-[12px]"><span className="text-muted-foreground">{label}</span><span className="font-semibold text-foreground">{value}</span></div>)}</div><div className="mt-5 border-t border-border pt-4"><p className="flex items-center gap-2 text-[11px] font-medium text-foreground"><ShieldCheck size={14} className="text-emerald-500"/>Secure and encrypted</p><p className="mt-2 text-[10px] leading-4 text-muted-foreground">Payments are verified before your wallet balance changes. Treflo Pay never asks for your UPI PIN.</p></div></aside>
+      </div>
+    </div>
+  </PageLayout>;
 }
 
 const PAYOUT_TRANSACTIONS = [
@@ -1432,11 +1678,10 @@ function PayinTransactionsTable() {
   const sortedRows = [...rows].sort((a, b) => { const values = (row: typeof a) => [row.id, row.sender, row.utr, row.va, row.amount, row.method, row.status, row.dateKey]; const result = String(values(a)[sort.column]).localeCompare(String(values(b)[sort.column]), undefined, { numeric: true }); return sort.direction === "asc" ? result : -result; });
   const toggleSort = (column: number) => setSort(current => current.column === column ? { column, direction: current.direction === "asc" ? "desc" : "asc" } : { column, direction: "asc" });
   function downloadCsv() {
-    const csv = [["Payin ID", "Sender", "UTR / Ref", "Virtual account", "Amount", "Method", "Status", "Date"], ...rows.map(row => [row.id, row.sender, row.utr, row.va, row.amount, row.method, row.status, row.date])].map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
-    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); link.download = "payin-transactions.csv"; link.click(); URL.revokeObjectURL(link.href);
+    downloadCsvFile("payin-transactions.csv", ["Payin ID", "Sender", "UTR / Ref", "Virtual account", "Amount", "Method", "Status", "Date"], rows.map(row => [row.id, row.sender, row.utr, row.va, row.amount, row.method, row.status, row.date]));
   }
   return <div className="bg-card border border-border rounded-2xl overflow-hidden">
-    <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5"><div><p className="text-[14px] font-bold text-foreground">Payin transactions</p><p className="text-[11px] text-muted-foreground mt-0.5">Incoming transfers received into your virtual accounts</p></div><div className="flex w-full gap-2 sm:w-auto"><div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ID, sender or UTR" className="h-11 w-full rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[13px] outline-none focus:border-foreground/60 sm:h-9 sm:text-[12px]"/></div><button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 items-center gap-2 rounded-xl border border-border px-3 text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button><div className="hidden gap-2 sm:flex"><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground"/><select value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground"><option>All</option><option>Success</option><option>Pending</option><option>Failed</option></select><Btn variant="secondary" size="sm" onClick={downloadCsv}><Download size={12}/>CSV</Btn></div></div></div>
+    <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5"><div><p className="text-[14px] font-bold text-foreground">Payin transactions</p><p className="text-[11px] text-muted-foreground mt-0.5">Incoming transfers received into your virtual accounts</p></div><div className="flex w-full gap-2 sm:w-auto"><div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ID, sender or UTR" className="h-11 w-full rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[13px] outline-none focus:border-foreground/60 sm:h-9 sm:text-[12px]"/></div><button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 items-center gap-2 rounded-xl border border-border px-3 text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button><div className="hidden gap-2 sm:flex"><DateRangePicker value={{from:fromDate,to:toDate}} onChange={range => { setFromDate(range.from); setToDate(range.to); }}/><select value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-card px-3 text-[12px] text-foreground"><option>All</option><option>Success</option><option>Pending</option><option>Failed</option></select><Btn variant="secondary" size="sm" onClick={downloadCsv}><Download size={12}/>CSV</Btn></div></div></div>
     <MobileTableHint/>
     <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="border-b border-border bg-muted/30">{["Payin ID", "Sender", "UTR / Ref", "Virtual account", "Amount", "Method", "Status", "Date"].map((header, index) => <th key={header} className="text-left px-5 py-3 whitespace-nowrap"><button onClick={() => toggleSort(index)} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground">{header}<ArrowUpDown size={11} className={sort.column === index ? "text-indigo-500" : "text-muted-foreground/60"}/></button></th>)}</tr></thead><tbody>{sortedRows.map(row => <tr key={row.id} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3.5 text-[11px] font-medium text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.id}</td><td className="px-5 py-3.5 text-[12px] font-medium text-foreground">{row.sender}</td><td className="px-5 py-3.5 text-[11px] text-muted-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{row.utr}</td><td className="px-5 py-3.5 text-[11px] text-muted-foreground">{row.va}</td><td className="px-5 py-3.5 text-[12px] font-bold text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{fmtINR(row.amount)}</td><td className="px-5 py-3.5"><MethodTag method={row.method}/></td><td className="px-5 py-3.5"><TxStatus status={row.status}/></td><td className="px-5 py-3.5 text-[11px] text-muted-foreground">{row.date}</td></tr>)}</tbody></table></div>
     {rows.length === 0 && <div className="p-10 text-center"><p className="text-[13px] font-semibold text-foreground">No payin transactions found</p><button onClick={() => { setQuery(""); setStatus("All"); setFromDate("2026-07-01"); setToDate("2026-07-09"); }} className="mt-2 text-[12px] font-semibold text-indigo-500">Clear filters</button></div>}
@@ -1535,12 +1780,12 @@ function PayinPage() {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (value: string, key: string) => { navigator.clipboard.writeText(value); setCopied(key); setTimeout(() => setCopied(null), 1600); };
   const accountCards = [
-    { title: "Virtual Account Details", meta: "VA00012341 · Primary · HDFC Bank", fields: [["Account number", "04321987654321"], ["IFSC code", "HDFC0000001"], ["UPI handle", "ardour@treflopay"]] },
-    { title: "Secondary Virtual A/C", meta: "VA00012342 · Secondary · ICICI Bank", fields: [["Account number", "07654321987654"], ["IFSC code", "ICIC0000002"], ["UPI handle", "acme-2@treflopay"]] },
+    { title: "Virtual Account Details", meta: "VA00012341 · Primary · HDFC Bank", disabled:false, fields: [["Account number", "04321987654321"], ["IFSC code", "HDFC0000001"], ["UPI handle", "ardour@treflopay"]] },
+    { title: "Secondary Virtual A/C", meta: "Secondary virtual accounts are not available for this account.", disabled:true, fields: [] },
   ];
   return <PageLayout title="Payin" subtitle="Incoming payment collections via virtual accounts"><div className="space-y-5">
     <div className="rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-card to-card p-6"><div className="flex flex-wrap items-start justify-between gap-5"><div><div className="flex items-center gap-2"><div className="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center"><ArrowDownToLine size={17}/></div><div><p className="text-[14px] font-bold text-foreground">Incoming collections</p><p className="text-[11px] text-muted-foreground">Today · Jul 9, 2026</p></div></div><p className="mt-5 text-[30px] font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>₹5,05,900</p><p className="mt-1 text-[12px] text-emerald-600">↑ 18.2% compared with yesterday</p></div><div className="grid grid-cols-2 gap-4 border-t border-border pt-5 sm:gap-x-8 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">MTD collection</p><p className="mt-1 text-[18px] font-bold text-foreground">₹2.1 Cr</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Successful transfers</p><p className="mt-1 text-[18px] font-bold text-foreground">5 of 6</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Average transfer</p><p className="mt-1 text-[18px] font-bold text-foreground">₹84,317</p></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting clearance</p><p className="mt-1 text-[18px] font-bold text-amber-500">₹2.5 L</p></div></div></div></div>
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-5">{accountCards.map((account, index) => <div key={account.title} className="bg-card border border-border rounded-2xl p-5"><div className="flex items-start justify-between"><div><p className="text-[14px] font-bold text-foreground">{account.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{account.meta}</p></div><span className={`text-[10px] font-bold px-2 py-1 rounded-lg ${index === 0 ? "text-indigo-500 bg-indigo-500/10" : "text-violet-500 bg-violet-500/10"}`}>{index === 0 ? "PRIMARY" : "SECONDARY"}</span></div><div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">{account.fields.map(([label, value]) => <div key={label} className="rounded-xl bg-muted/35 border border-border px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><div className="mt-1 flex items-center gap-1"><p className="min-w-0 truncate text-[11px] font-medium text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{value}</p><button onClick={() => copy(value, `${index}-${label}`)} className="text-muted-foreground hover:text-foreground">{copied === `${index}-${label}` ? <Check size={12} className="text-emerald-500"/> : <Copy size={12}/>}</button></div></div>)}</div></div>)}</div>
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-5">{accountCards.map((account, index) => <div key={account.title} aria-disabled={account.disabled} className={`rounded-2xl border border-border bg-card p-5 ${account.disabled ? "opacity-60" : ""}`}><div className="flex items-start justify-between gap-4"><div><p className="text-[14px] font-bold text-foreground">{account.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{account.meta}</p></div><span className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold ${account.disabled ? "bg-muted text-muted-foreground" : "bg-indigo-500/10 text-indigo-500"}`}>{account.disabled ? "UNAVAILABLE" : "PRIMARY"}</span></div>{account.disabled ? <div className="mt-5 flex min-h-[58px] items-center rounded-xl border border-dashed border-border bg-muted/25 px-4"><p className="text-[11px] leading-5 text-muted-foreground">Only your primary virtual account can receive payins right now.</p></div> : <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">{account.fields.map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-muted/35 px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><div className="mt-1 flex items-center gap-1"><p className="min-w-0 truncate text-[11px] font-medium text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{value}</p><button onClick={() => copy(value, `${index}-${label}`)} className="text-muted-foreground hover:text-foreground">{copied === `${index}-${label}` ? <Check size={12} className="text-emerald-500"/> : <Copy size={12}/>}</button></div></div>)}</div>}</div>)}</div>
     <PayinTransactionsTable />
   </div></PageLayout>;
 }
@@ -1568,7 +1813,7 @@ function PaymentsPage() {
 
 function TransactionsPage() {
   return (
-    <PageLayout title="Transactions" subtitle="Full transaction explorer · 1,247 total" actions={<><Btn variant="secondary" size="sm"><Calendar size={12} />Date Range</Btn><Btn variant="secondary" size="sm"><Download size={12} />Export CSV</Btn></>}>
+    <PageLayout title="Transactions" subtitle="Full transaction explorer · 1,247 total">
       <TransactionTableWidget />
     </PageLayout>
   );
@@ -1582,7 +1827,7 @@ function CustomersPage() {
   const [search, setSearch] = useState("");
   const filtered = CUSTOMERS.filter(c => !search || c.name.toLowerCase().includes(search.toLowerCase()) || c.email.includes(search));
   return (
-    <PageLayout title="Customers" subtitle={`${CUSTOMERS.length} customers`} actions={<><div className="relative"><Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customers…" className="pl-8 pr-4 py-2 bg-card border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 w-52"/></div><Btn variant="primary" size="sm"><Plus size={13}/>Add Customer</Btn></>}>
+    <PageLayout title="Customers" subtitle={`${CUSTOMERS.length} customers`} actions={<><div className="relative"><Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customers…" className="pl-8 pr-4 py-2 bg-card border border-border rounded-xl text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/60 w-52"/></div><Btn variant="secondary" size="sm" onClick={() => downloadCsvFile("customers.csv", ["Customer ID","Name","Email","Phone","City","Total spend","Transactions","Status","Since"], filtered.map(customer => [customer.id,customer.name,customer.email,customer.phone,customer.city,customer.spend,customer.txns,customer.status,customer.since]))}><Download size={12}/>Export CSV</Btn><Btn variant="primary" size="sm"><Plus size={13}/>Add Customer</Btn></>}>
       <DataTable
         cols={["Customer","Email","Phone","City","Total Spend","Transactions","Status","Since"]}
         rows={filtered.map(c => [
@@ -2038,7 +2283,7 @@ function BulkPayoutDetailPage({ batch, onBack }: { batch: typeof BULK_BATCHES[nu
 function RefundsPage() {
   const refunds = TRANSACTIONS.filter(t => t.status === "refunded" || t.status === "failed");
   return (
-    <PageLayout title="Refunds" subtitle={`${refunds.length} refund requests`} actions={<Btn variant="primary" size="sm"><Plus size={13}/>Initiate Refund</Btn>}>
+    <PageLayout title="Refunds" subtitle={`${refunds.length} refund requests`} actions={<><Btn variant="secondary" size="sm" onClick={() => downloadCsvFile("refunds.csv", ["Transaction ID","Customer","Email","Amount","Method","Status","Date","Gateway","Settlement"], refunds.map(item => [item.id,item.customer,item.email,item.amount,item.method,item.status,item.date,item.gateway,item.settlement]))}><Download size={12}/>Export CSV</Btn><Btn variant="primary" size="sm"><Plus size={13}/>Initiate Refund</Btn></>}>
       <DataTable
         cols={["Transaction ID","Customer","Amount","Method","Status","Date","Gateway","Settlement"]}
         rows={refunds.map(t => [
@@ -2062,7 +2307,7 @@ function RefundsPage() {
 
 function SettlementsPage() {
   return (
-    <PageLayout title="Settlements" subtitle="Settlement schedule and history" actions={<Btn variant="secondary" size="sm"><Download size={12}/>Download</Btn>}>
+    <PageLayout title="Settlements" subtitle="Settlement schedule and history" actions={<Btn variant="secondary" size="sm" onClick={() => downloadCsvFile("settlements.csv", ["Settlement ID","Amount","Transactions","Status","Bank","Date"], PAYOUTS_DATA.map(item => [item.id,item.amount,item.txns,item.status,item.bank,item.date]))}><Download size={12}/>Export CSV</Btn>}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[["Next Settlement","₹84,392","Tomorrow, Jul 10","emerald"],["Pending Amount","₹31,876","Clears in 2 days","amber"],["Last Settled","₹48,234","Jul 8, 2026","indigo"]].map(([l,v,s,c])=>(
           <div key={l as string} className={`bg-card border rounded-xl p-5 border-${c}-500/20`}>
@@ -2091,16 +2336,118 @@ function SettlementsPage() {
 // PAGE: PAYOUTS
 // ─────────────────────────────────────────────────────────────────────────────
 
+type WithdrawStage = "details" | "review" | "authorize" | "processing" | "success" | "failure";
+
+function WithdrawFlow({ open, onClose, available, onSuccess }: { open: boolean; onClose: () => void; available: number; onSuccess: (totalDebit: number) => void }) {
+  const [stage, setStage] = useState<WithdrawStage>("details");
+  const [amount, setAmount] = useState("");
+  const [speed, setSpeed] = useState("IMPS");
+  const [otp, setOtp] = useState("");
+  const [error, setError] = useState("");
+  const [attempts, setAttempts] = useState(0);
+  const completedRef = useRef(false);
+  const numericAmount = Number(amount);
+  const fee = speed === "IMPS" ? 5.9 : 0;
+  const totalDebit = numericAmount + fee;
+  const payoutReference = "WDR-260901-4821";
+  const selectedBank = { id:"hdfc", name:"HDFC Bank", account:"•••• 4821", timing:"Primary settlement account" };
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [open]);
+
+  useEffect(() => {
+    if (stage !== "processing") return;
+    const timer = window.setTimeout(() => {
+      if (!completedRef.current) { completedRef.current = true; onSuccess(totalDebit); }
+      setStage("success");
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [stage, totalDebit, onSuccess]);
+
+  if (!open) return null;
+
+  function resetAndClose() {
+    completedRef.current = false; setStage("details"); setAmount(""); setSpeed("IMPS"); setOtp(""); setError(""); setAttempts(0); onClose();
+  }
+
+  function validateDetails() {
+    if (!numericAmount) return "Enter a withdrawal amount.";
+    if (numericAmount < 100) return "Minimum withdrawal amount is ₹100.";
+    if (totalDebit > available) return `You can withdraw up to ${fmtINR(Math.floor(available - fee))} with this transfer method.`;
+    return "";
+  }
+
+  function reviewWithdrawal() {
+    const message = validateDetails();
+    setError(message);
+    if (!message) setStage("review");
+  }
+
+  function authorizeWithdrawal() {
+    if (otp.length !== 6) { setError("Enter the 6-digit authorization code."); return; }
+    if (otp !== "123456") {
+      const nextAttempts = attempts + 1;
+      setAttempts(nextAttempts); setOtp("");
+      if (nextAttempts >= 3) { setError(""); setStage("failure"); }
+      else setError(`Incorrect code. ${3 - nextAttempts} ${3 - nextAttempts === 1 ? "attempt" : "attempts"} remaining.`);
+      return;
+    }
+    setError(""); setStage("processing");
+  }
+
+  const step = stage === "details" ? 1 : stage === "review" ? 2 : stage === "authorize" ? 3 : 4;
+  return <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/50 backdrop-blur-[2px] sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-labelledby="withdraw-title">
+    <button type="button" aria-label="Close withdrawal" onClick={stage === "processing" ? undefined : resetAndClose} className="absolute inset-0"/>
+    <div className="relative flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[24px] border border-border bg-card shadow-2xl sm:rounded-2xl">
+      <div className="flex items-center justify-between border-b border-border px-4 py-4 sm:px-6"><div><h2 id="withdraw-title" className="text-[17px] font-semibold text-foreground">Withdraw funds</h2><p className="mt-0.5 text-[11px] text-muted-foreground">Transfer your available payout balance to a verified bank.</p></div>{stage !== "processing" && <button type="button" onClick={resetAndClose} className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close"><X size={18}/></button>}</div>
+
+      {!["processing","success","failure"].includes(stage) && <div className="border-b border-border px-4 py-3 sm:px-6"><div className="flex items-center gap-2">{["Details","Review","Authorize"].map((label,index) => <div key={label} className="flex min-w-0 flex-1 items-center gap-2"><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${step > index + 1 ? "bg-emerald-500 text-white" : step === index + 1 ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground"}`}>{step > index + 1 ? <Check size={12}/> : index + 1}</span><span className={`hidden text-[11px] sm:block ${step === index + 1 ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{label}</span>{index < 2 && <span className="h-px min-w-4 flex-1 bg-border"/>}</div>)}</div></div>}
+
+      <div className="flex-1 overflow-y-auto">
+        {stage === "details" && <div className="space-y-6 p-4 sm:p-6">
+          <div><div className="flex items-end justify-between gap-3"><label className="text-[12px] font-semibold text-foreground">Amount to withdraw</label><button type="button" onClick={() => { setAmount(String(Math.floor(available - fee))); setError(""); }} className="text-[11px] font-semibold text-indigo-500">Withdraw maximum</button></div><div className={`mt-2 flex items-center rounded-2xl border bg-background px-4 ${error ? "border-rose-500" : "border-border focus-within:border-foreground/60"}`}><span className="text-[22px] text-muted-foreground">₹</span><input autoFocus value={amount} onChange={event => { setAmount(event.target.value.replace(/\D/g,"")); setError(""); }} placeholder="0" inputMode="numeric" className="h-16 min-w-0 flex-1 bg-transparent px-3 text-[25px] font-semibold text-foreground outline-none"/></div><div className="mt-2 flex justify-between text-[11px]"><span className={error ? "text-rose-500" : "text-muted-foreground"}>{error || "Minimum withdrawal ₹100"}</span><span className="text-muted-foreground">Available {fmtINR(available)}</span></div></div>
+
+          <div><p className="text-[12px] font-semibold text-foreground">Destination bank</p><div className="mt-2 flex min-h-[68px] w-full items-center gap-3 rounded-xl border border-border bg-muted/20 p-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500"><Banknote size={18}/></span><span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold text-foreground">{selectedBank.name} {selectedBank.account}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{selectedBank.timing}</span></span><span className="flex items-center gap-1 text-[10px] font-medium text-emerald-500"><BadgeCheck size={13}/>Verified</span></div></div>
+
+          <div><p className="text-[12px] font-semibold text-foreground">Transfer speed</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{[{id:"IMPS",title:"Instant",desc:"Usually within minutes",fee:"₹5.90 fee"},{id:"NEFT",title:"Standard",desc:"Within 30 minutes",fee:"No fee"}].map(option => <button type="button" key={option.id} onClick={() => { setSpeed(option.id); setError(""); }} className={`rounded-xl border p-3 text-left ${speed === option.id ? "border-indigo-500 bg-indigo-500/5" : "border-border hover:bg-muted/30"}`}><span className="flex items-center justify-between"><span className="text-[12px] font-semibold text-foreground">{option.title}</span><span className="text-[10px] font-medium text-indigo-500">{option.id}</span></span><span className="mt-1 block text-[10px] text-muted-foreground">{option.desc} · {option.fee}</span></button>)}</div></div>
+          <FlowPrimaryButton onClick={reviewWithdrawal} disabled={!amount}>Review withdrawal <ChevronRight size={15}/></FlowPrimaryButton>
+        </div>}
+
+        {stage === "review" && <div className="p-4 sm:p-6"><div className="rounded-2xl border border-border bg-muted/20 p-4"><p className="text-[12px] font-semibold text-foreground">Withdrawal summary</p><div className="mt-4 space-y-3">{[["Withdrawal amount",fmtINR(numericAmount)],["Transfer fee",fee ? `₹${fee.toFixed(2)}` : "Free"],["Total debit",`₹${totalDebit.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}`],["Destination",`${selectedBank.name} ${selectedBank.account}`],["Transfer speed",speed === "IMPS" ? "Instant · IMPS" : "Standard · NEFT"]].map(([label,value]) => <div key={label} className="flex items-center justify-between gap-4 text-[12px]"><span className="text-muted-foreground">{label}</span><span className="text-right font-semibold text-foreground">{value}</span></div>)}</div><div className="mt-4 border-t border-border pt-4"><div className="flex items-center justify-between text-[12px]"><span className="text-muted-foreground">Balance after withdrawal</span><span className="font-semibold text-foreground">₹{Math.max(0, available - totalDebit).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</span></div></div></div><div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3"><AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-500"/><p className="text-[11px] leading-5 text-muted-foreground">Once processing begins, this withdrawal cannot be cancelled. Confirm the destination account before authorizing.</p></div><div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row"><button type="button" onClick={() => setStage("details")} className="h-[52px] flex-1 rounded-xl border border-border text-[13px] font-semibold text-foreground hover:bg-muted">Back</button><div className="flex-[1.6]"><FlowPrimaryButton onClick={() => setStage("authorize")}>Continue to authorize <ChevronRight size={15}/></FlowPrimaryButton></div></div></div>}
+
+        {stage === "authorize" && <div className="p-4 sm:p-6"><div className="mx-auto max-w-md text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/10"><ShieldCheck size={22} className="text-indigo-500"/></span><h3 className="mt-4 text-[18px] font-semibold text-foreground">Authorize withdrawal</h3><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Enter the 6-digit code sent to +91 •••••• 4831 and saad@ardourlabs.com.</p><input autoFocus value={otp} onChange={event => { setOtp(event.target.value.replace(/\D/g,"").slice(0,6)); setError(""); }} onKeyDown={event => { if (event.key === "Enter") authorizeWithdrawal(); }} inputMode="numeric" type="password" aria-label="Authorization code" placeholder="••••••" className={`mt-6 h-14 w-full rounded-xl border bg-background px-4 text-center text-[22px] tracking-[0.45em] text-foreground outline-none ${error ? "border-rose-500" : "border-border focus:border-foreground/60"}`}/>{error ? <p className="mt-2 text-[11px] text-rose-500">{error}</p> : <p className="mt-2 text-[10px] text-muted-foreground">Use 123456 for this prototype</p>}<div className="mt-6"><FlowPrimaryButton onClick={authorizeWithdrawal} disabled={otp.length !== 6}>Confirm withdrawal of {fmtINR(numericAmount)}</FlowPrimaryButton></div><button type="button" onClick={() => setStage("review")} className="mt-3 h-10 text-[12px] font-semibold text-muted-foreground">Back to review</button></div></div>}
+
+        {stage === "processing" && <div className="flex min-h-[400px] flex-col items-center justify-center p-7 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/10"><RefreshCw size={25} className="animate-spin text-indigo-500"/></span><h3 className="mt-5 text-[20px] font-semibold text-foreground">Processing withdrawal</h3><p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">We’re sending {fmtINR(numericAmount)} to {selectedBank.name} {selectedBank.account}. This withdrawal can no longer be cancelled.</p></div>}
+
+        {stage === "success" && <div className="flex min-h-[430px] flex-col items-center justify-center p-7 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10"><CheckCircle2 size={28} className="text-emerald-500"/></span><h3 className="mt-5 text-[20px] font-semibold text-foreground">Withdrawal initiated</h3><p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">{fmtINR(numericAmount)} is on the way to {selectedBank.name} {selectedBank.account}.</p><div className="mt-5 w-full max-w-sm divide-y divide-border rounded-xl border border-border bg-muted/20 px-4 text-left">{[["Reference",payoutReference],["Status","Processing"],["Expected",speed === "IMPS" ? "Within a few minutes" : "Within 30 minutes"]].map(([label,value]) => <div key={label} className="flex justify-between gap-4 py-3 text-[11px]"><span className="text-muted-foreground">{label}</span><span className="text-right font-semibold text-foreground">{value}</span></div>)}</div><div className="mt-6 w-full max-w-sm"><FlowPrimaryButton onClick={resetAndClose}>Done</FlowPrimaryButton></div></div>}
+
+        {stage === "failure" && <div className="flex min-h-[400px] flex-col items-center justify-center p-7 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/10"><AlertCircle size={27} className="text-rose-500"/></span><h3 className="mt-5 text-[20px] font-semibold text-foreground">Authorization locked</h3><p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">The withdrawal was not created and your available balance has not changed. Try again after verifying your authorization code.</p><div className="mt-6 w-full max-w-sm"><FlowPrimaryButton onClick={() => { setStage("authorize"); setAttempts(0); setOtp(""); }}>Try authorization again</FlowPrimaryButton><button type="button" onClick={resetAndClose} className="mt-3 h-10 w-full text-[12px] font-semibold text-muted-foreground">Cancel withdrawal</button></div></div>}
+      </div>
+    </div>
+  </div>;
+}
+
 function PayoutsPage() {
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [availableBalance, setAvailableBalance] = useState(84392);
+  const payoutSummary = [
+    { label:"Available", value:fmtINR(availableBalance), description:availableBalance ? "Ready to withdraw" : "No funds available", active:true },
+    { label:"Pending", value:"₹31,876", description:"Clears in 2 business days", active:false },
+    { label:"In reserve", value:"₹12,500", description:"Held for disputes", active:false },
+  ];
   return (
-    <PageLayout title="Payouts" subtitle="HDFC Bank •••• 4821 · Daily schedule" actions={<Btn variant="primary" size="sm"><Download size={12}/>Withdraw Now</Btn>}>
+    <PageLayout title="Payouts" subtitle="HDFC Bank •••• 4821 · Daily schedule" actions={<Btn variant="primary" size="sm" disabled={!availableBalance} onClick={() => setWithdrawOpen(true)}><ArrowDownToLine size={13}/>Withdraw funds</Btn>}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {[["Available","₹84,392","Ready to withdraw",true],["Pending","₹31,876","Clears in 2 business days",false],["In Reserve","₹12,500","Held for disputes",false]].map(([l,v,s,a])=>(
-          <div key={l as string} className={`rounded-xl p-6 border ${a?"bg-indigo-500/8 border-indigo-500/25":"bg-card border-border"}`}>
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-3">{l}</p>
-            <p className="text-3xl font-bold text-foreground mb-1.5" style={{fontFamily:"'Geist',sans-serif"}}>{v}</p>
-            <p className="text-[12px] text-muted-foreground">{s}</p>
-            {a && <div className="mt-4"><Btn variant="primary" size="sm">Withdraw now</Btn></div>}
+        {payoutSummary.map(item=>(
+          <div key={item.label} className={`rounded-xl p-6 border ${item.active?"bg-indigo-500/8 border-indigo-500/25":"bg-card border-border"}`}>
+            <p className="mb-3 text-[12px] font-medium text-muted-foreground">{item.label}</p>
+            <p className="mb-1.5 text-3xl font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>{item.value}</p>
+            <p className="text-[12px] text-muted-foreground">{item.description}</p>
+            {item.active && <button type="button" disabled={!availableBalance} onClick={() => setWithdrawOpen(true)} className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[12px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-45" style={flowPrimaryStyle}><ArrowDownToLine size={13}/>Withdraw funds</button>}
           </div>
         ))}
       </div>
@@ -2115,6 +2462,7 @@ function PayoutsPage() {
           <span className="text-muted-foreground text-[12px]">{p.date}</span>,
         ])}
       />
+      <WithdrawFlow open={withdrawOpen} onClose={() => setWithdrawOpen(false)} available={availableBalance} onSuccess={totalDebit => setAvailableBalance(balance => Math.max(0, balance - totalDebit))}/>
     </PageLayout>
   );
 }
@@ -2252,10 +2600,12 @@ const REPORT_CATEGORIES: Array<{ id: ReportType; icon: typeof FileBarChart; titl
 ];
 
 function ReportsPage({ openReport }: { openReport: (type: ReportType) => void }) {
+  const [query, setQuery] = useState("");
+  const visibleReports = REPORT_CATEGORIES.filter(report => `${report.title} ${report.desc} ${report.tag}`.toLowerCase().includes(query.toLowerCase()));
   return (
-    <PageLayout title="Reports" subtitle="Choose a report category to view, filter, and export its data">
+    <PageLayout title="Reports" subtitle="Choose a report category to view, filter, and export its data" actions={<div className="relative"><Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search reports…" className="h-9 w-52 rounded-xl border border-border bg-card pl-9 pr-3 text-[12px] text-foreground outline-none focus:border-foreground/60"/></div>}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {REPORT_CATEGORIES.map(report => (
+        {visibleReports.map(report => (
           <button key={report.id} onClick={() => openReport(report.id)} className="text-left bg-card border border-border rounded-2xl p-5 hover:border-indigo-500/40 hover:shadow-sm transition-all group">
             <div className="flex items-start justify-between mb-5">
               <div className="w-11 h-11 rounded-xl bg-indigo-500/10 flex items-center justify-center"><report.icon size={19} className="text-indigo-500"/></div>
@@ -2267,6 +2617,7 @@ function ReportsPage({ openReport }: { openReport: (type: ReportType) => void })
           </button>
         ))}
       </div>
+      {visibleReports.length === 0 && <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center"><p className="text-[13px] font-semibold text-foreground">No reports found</p><p className="mt-1 text-[12px] text-muted-foreground">Try a report name such as transactions, settlements, or revenue.</p></div>}
     </PageLayout>
   );
 }
@@ -2396,7 +2747,7 @@ function IndividualReportPage({ onBack, reportType }: { onBack: () => void; repo
       </div>
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5"><div><p className="text-[14px] font-bold text-foreground">{meta.list}</p><p className="text-[11px] text-muted-foreground mt-0.5">{reportRows.length} matching records in this report</p></div><button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button><div className="hidden flex-wrap justify-end gap-2 sm:flex"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={meta.search} className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><input aria-label="From date" type="date" value={fromDate} max={toDate} onChange={event => setFromDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-foreground/60"/><input aria-label="To date" type="date" value={toDate} min={fromDate} onChange={event => setToDate(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-2 text-[12px] text-foreground outline-none focus:border-foreground/60"/><select aria-label="Report filter" value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-muted/30 px-3 text-[12px] text-foreground outline-none focus:border-foreground/60">{filterOptions[reportType].map(option => <option key={option}>{option}</option>)}</select></div></div>
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5"><div><p className="text-[14px] font-bold text-foreground">{meta.list}</p><p className="text-[11px] text-muted-foreground mt-0.5">{reportRows.length} matching records in this report</p></div><button type="button" onClick={() => setMobileFiltersOpen(true)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[12px] font-medium text-foreground sm:hidden"><SlidersHorizontal size={15}/>Filter & sort</button><div className="hidden flex-wrap justify-end gap-2 sm:flex"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted-foreground"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={meta.search} className="h-9 w-44 rounded-xl border border-border bg-muted/30 pl-9 pr-3 text-[12px] outline-none focus:border-foreground/60"/></div><DateRangePicker value={{from:fromDate,to:toDate}} onChange={range => { setFromDate(range.from); setToDate(range.to); }}/><select aria-label="Report filter" value={status} onChange={event => setStatus(event.target.value)} className="h-9 rounded-xl border border-border bg-card px-3 text-[12px] text-foreground outline-none focus:border-foreground/60">{filterOptions[reportType].map(option => <option key={option}>{option}</option>)}</select></div></div>
         <MobileTableHint/>
         <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="bg-muted/30 border-b border-border">{tableHeaders[reportType].map((header, index) => <th key={header} className="px-5 py-3 text-left"><button onClick={() => toggleSort(index)} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground transition-colors">{header}<ArrowUpDown size={11} className={sort.column === index ? "text-indigo-500" : "text-muted-foreground/60"}/></button></th>)}</tr></thead><tbody>{sortedRows.map((row, index) => <tr key={`${row.primary}-${index}`} className="border-b border-border last:border-0 hover:bg-muted/20"><td className="px-5 py-3 text-[11px] font-medium text-indigo-500" style={{fontFamily:"'Geist Mono',monospace"}}>{row.primary}</td><td className="px-5 py-3"><p className="text-[12px] font-medium text-foreground">{row.secondary}</p></td><td className="px-5 py-3 text-[11px] text-muted-foreground">{row.date}</td><td className="px-5 py-3 text-[11px] text-foreground">{row.category}</td><td className="px-5 py-3 text-[12px] font-bold text-foreground" style={{fontFamily:"'Geist Mono',monospace"}}>{row.amount}</td><td className="px-5 py-3"><TxStatus status={row.status}/></td></tr>)}</tbody></table></div>
         {reportRows.length === 0 && <div className="p-10 text-center"><p className="text-[13px] font-semibold text-foreground">No matching records</p><p className="mt-1 text-[12px] text-muted-foreground">Try another filter or date range to view this report's data.</p><button onClick={() => { setStatus("All"); setQuery(""); setFromDate("2026-07-01"); setToDate("2026-07-09"); }} className="mt-3 text-[12px] font-semibold text-indigo-500 hover:text-indigo-400">Clear filters</button></div>}
@@ -2410,17 +2761,48 @@ function IndividualReportPage({ onBack, reportType }: { onBack: () => void; repo
 // PAGE: ANALYTICS
 // ─────────────────────────────────────────────────────────────────────────────
 
+type AnalyticsPeriod = "Daily" | "Weekly" | "Monthly" | "Yearly";
+
+function AnalyticsPeriodSelect({ value, onChange }: { value: AnalyticsPeriod; onChange: (value: AnalyticsPeriod) => void }) {
+  return <select aria-label="Analytics period" value={value} onChange={event => onChange(event.target.value as AnalyticsPeriod)} className="h-8 rounded-lg border border-border bg-card px-2.5 text-[11px] font-medium text-foreground outline-none focus:border-foreground/60">{["Daily","Weekly","Monthly","Yearly"].map(period => <option key={period}>{period}</option>)}</select>;
+}
+
+function analyticsSeries(period: AnalyticsPeriod) {
+  if (period === "Daily") return REVENUE_DATA;
+  if (period === "Weekly") return [
+    {date:"Week 1",revenue:284000,txns:1042},{date:"Week 2",revenue:326000,txns:1184},{date:"Week 3",revenue:301000,txns:1106},{date:"Week 4",revenue:378000,txns:1348},
+  ];
+  if (period === "Monthly") return [
+    {date:"Feb",revenue:980000,txns:3560},{date:"Mar",revenue:1120000,txns:3980},{date:"Apr",revenue:1060000,txns:3820},{date:"May",revenue:1280000,txns:4460},{date:"Jun",revenue:1410000,txns:4890},{date:"Jul",revenue:1530000,txns:5230},
+  ];
+  return [
+    {date:"2022",revenue:8200000,txns:28400},{date:"2023",revenue:11600000,txns:39200},{date:"2024",revenue:15800000,txns:51700},{date:"2025",revenue:21100000,txns:68400},{date:"2026",revenue:24700000,txns:77900},
+  ];
+}
+
 function AnalyticsPage() {
+  const [revenuePeriod, setRevenuePeriod] = useState<AnalyticsPeriod>("Daily");
+  const [methodsPeriod, setMethodsPeriod] = useState<AnalyticsPeriod>("Monthly");
+  const [volumePeriod, setVolumePeriod] = useState<AnalyticsPeriod>("Weekly");
+  const [gatewayPeriod, setGatewayPeriod] = useState<AnalyticsPeriod>("Monthly");
+  const revenueData = analyticsSeries(revenuePeriod);
+  const volumeData = analyticsSeries(volumePeriod);
+  const revenueTotal = revenueData.reduce((sum, point) => sum + point.revenue, 0);
+  const methodShift = { Daily: 0, Weekly: 1, Monthly: 2, Yearly: 3 }[methodsPeriod];
+  const methods = METHOD_PIE.map((method,index) => ({...method,value: Math.max(1, method.value + (index === 0 ? methodShift : index === 1 ? -methodShift : 0))}));
+  const gatewayOffset = { Daily: 0, Weekly: -0.2, Monthly: 0.1, Yearly: -0.4 }[gatewayPeriod];
+  const gateways = [["Razorpay",98.9],["Stripe",97.8],["PayU",96.4],["Cashfree",97.1]].map(([name,rate]) => [name, Number(rate) + gatewayOffset] as const);
+  const exportAnalytics = () => downloadCsvFile("analytics-summary.csv", ["Metric","Period","Value"], [["Revenue",revenuePeriod,revenueTotal],["Payment methods",methodsPeriod,methods.map(item => `${item.name} ${item.value}%`).join("; ")],["Transaction volume",volumePeriod,volumeData.reduce((sum,point) => sum + point.txns,0)],["Gateway performance",gatewayPeriod,gateways.map(item => `${item[0]} ${item[1].toFixed(1)}%`).join("; ")]]);
   return (
-    <PageLayout title="Analytics" subtitle="Business intelligence and payment insights" actions={<Btn variant="secondary" size="sm"><Filter size={12}/>Last 30 days<ChevronDown size={12}/></Btn>}>
+    <PageLayout title="Analytics" subtitle="Business intelligence and payment insights" actions={<Btn variant="secondary" size="sm" onClick={exportAnalytics}><Download size={12}/>Export CSV</Btn>}>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-5">
         <div className="bg-card border border-border rounded-2xl p-6">
           <div className="flex items-center justify-between mb-5">
-            <div><p className="text-sm font-bold text-foreground">Revenue Trend</p><p className="text-[11px] text-muted-foreground mt-0.5">Daily collection volume</p></div>
-            <p className="text-lg font-bold text-foreground" style={{fontFamily:"'Geist',sans-serif"}}>₹8.2 Cr</p>
+            <div><p className="text-sm font-bold text-foreground">Revenue trend</p><p className="text-[11px] text-muted-foreground mt-0.5">Collection volume · {revenuePeriod.toLowerCase()}</p></div>
+            <div className="flex items-center gap-3"><p className="hidden text-lg font-bold text-foreground sm:block" style={{fontFamily:"'Geist',sans-serif"}}>{fmtINR(revenueTotal)}</p><AnalyticsPeriodSelect value={revenuePeriod} onChange={setRevenuePeriod}/></div>
           </div>
           <ResponsiveContainer width="100%" height={200}>
-            <AreaChart data={REVENUE_DATA} margin={{top:4,right:0,left:-20,bottom:0}}>
+            <AreaChart data={revenueData} margin={{top:4,right:0,left:-20,bottom:0}}>
               <defs>
                 <linearGradient id="revGrad2" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#6366F1" stopOpacity={0.25}/>
@@ -2436,17 +2818,17 @@ function AnalyticsPage() {
           </ResponsiveContainer>
         </div>
         <div className="bg-card border border-border rounded-2xl p-6">
-          <div className="mb-5"><p className="text-sm font-bold text-foreground">Payment Methods</p><p className="text-[11px] text-muted-foreground mt-0.5">Share by transaction count</p></div>
+          <div className="mb-5 flex items-start justify-between gap-3"><div><p className="text-sm font-bold text-foreground">Payment methods</p><p className="text-[11px] text-muted-foreground mt-0.5">Share by transaction count</p></div><AnalyticsPeriodSelect value={methodsPeriod} onChange={setMethodsPeriod}/></div>
           <div className="flex items-center gap-6">
             <ResponsiveContainer width="160" height={160}>
               <PieChart>
-                <Pie data={METHOD_PIE} cx="50%" cy="50%" innerRadius={45} outerRadius={70} paddingAngle={2} dataKey="value">
-                  {METHOD_PIE.map((e,i) => <Cell key={i} fill={e.color}/>)}
+                <Pie data={methods} cx="50%" cy="50%" innerRadius={45} outerRadius={70} paddingAngle={2} dataKey="value">
+                  {methods.map((e,i) => <Cell key={i} fill={e.color}/>)}
                 </Pie>
               </PieChart>
             </ResponsiveContainer>
             <div className="flex-1 space-y-2.5">
-              {METHOD_PIE.map(m => (
+              {methods.map(m => (
                 <div key={m.name} className="flex items-center justify-between">
                   <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full flex-shrink-0" style={{background:m.color}}/><span className="text-[12px] text-foreground">{m.name}</span></div>
                   <span className="text-[12px] font-bold text-foreground">{m.value}%</span>
@@ -2456,9 +2838,9 @@ function AnalyticsPage() {
           </div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-6">
-          <div className="mb-5"><p className="text-sm font-bold text-foreground">Transaction Volume</p><p className="text-[11px] text-muted-foreground mt-0.5">Daily count</p></div>
+          <div className="mb-5 flex items-start justify-between gap-3"><div><p className="text-sm font-bold text-foreground">Transaction volume</p><p className="text-[11px] text-muted-foreground mt-0.5">Successful and attempted payments</p></div><AnalyticsPeriodSelect value={volumePeriod} onChange={setVolumePeriod}/></div>
           <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={REVENUE_DATA} margin={{top:4,right:0,left:-20,bottom:0}}>
+            <BarChart data={volumeData} margin={{top:4,right:0,left:-20,bottom:0}}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false}/>
               <XAxis dataKey="date" tick={{fill:"var(--muted-foreground)",fontSize:10}} axisLine={false} tickLine={false}/>
               <YAxis tick={{fill:"var(--muted-foreground)",fontSize:10}} axisLine={false} tickLine={false}/>
@@ -2468,12 +2850,12 @@ function AnalyticsPage() {
           </ResponsiveContainer>
         </div>
         <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
-          <p className="text-sm font-bold text-foreground">Gateway Performance</p>
-          {[["Razorpay","98.9%",0.989],["Stripe","97.8%",0.978],["PayU","96.4%",0.964],["Cashfree","97.1%",0.971]].map(([g,r,p]) => (
-            <div key={g as string} className="flex items-center gap-3">
-              <span className="text-[13px] font-medium text-foreground w-20 flex-shrink-0">{g}</span>
-              <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden"><div className="h-full bg-indigo-500 rounded-full" style={{width:`${(p as number)*100}%`}}/></div>
-              <span className="text-[12px] font-bold text-emerald-500 w-12 text-right">{r}</span>
+          <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-bold text-foreground">Gateway performance</p><p className="mt-0.5 text-[11px] text-muted-foreground">Authorization success rate</p></div><AnalyticsPeriodSelect value={gatewayPeriod} onChange={setGatewayPeriod}/></div>
+          {gateways.map(([gateway,rate]) => (
+            <div key={gateway} className="flex items-center gap-3">
+              <span className="text-[13px] font-medium text-foreground w-20 flex-shrink-0">{gateway}</span>
+              <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden"><div className="h-full bg-indigo-500 rounded-full" style={{width:`${rate}%`}}/></div>
+              <span className="text-[12px] font-bold text-emerald-500 w-12 text-right">{rate.toFixed(1)}%</span>
             </div>
           ))}
         </div>
@@ -4598,7 +4980,7 @@ function TopNav({ isDark, activePage, setActivePage, openSettingsView, onLogout,
 
   const CREATE_ITEMS = [
     { label: "Create Payout", shortcut: "C P", kbd: ["Ctrl","P"], page: "bulk-payout" as PageId, Icon: ArrowDownCircle },
-    { label: "Add Money",     shortcut: "C M", kbd: ["Ctrl","M"], page: "payin"       as PageId, Icon: Plus           },
+    { label: "Add Money",     shortcut: "C M", kbd: ["Ctrl","M"], page: "wallet-add-money" as PageId, Icon: Plus        },
     { label: "API Keys",      shortcut: "C ⇧ K", kbd: ["Ctrl","Shift","K"], page: "api-keys" as PageId, Icon: Code2 },
   ];
 
@@ -5791,12 +6173,23 @@ export default function App() {
   const [onboardingState, setOnboardingState] = useState<OnboardingState>(() => readOnboardingState());
   const [kycDismissed, setKycDismissed] = useState(() => sessionStorage.getItem("treflopay_kyc_dismissed") === "1");
   const [globalKycModalOpen, setGlobalKycModalOpen] = useState(false);
+  const [walletBalance, setWalletBalance] = useState(1245250);
+  const [pageLoading, setPageLoading] = useState(true);
   const kycVerified = onboardingState.kycStatus === "completed";
   const isInitialAccount = localStorage.getItem("treflopay_new_account") === "1";
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
+
+  useEffect(() => {
+    if (authScreen) return;
+    setPageLoading(true);
+    const connection = (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }).connection;
+    const slowConnection = connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g";
+    const timer = window.setTimeout(() => setPageLoading(false), slowConnection ? 1100 : 460);
+    return () => window.clearTimeout(timer);
+  }, [page, settingsNavigationKey, selectedReport, authScreen]);
 
   function toggleTheme() {
     setIsDark(current => {
@@ -5895,8 +6288,8 @@ export default function App() {
 
   const PAGES: Record<PageId, React.ReactNode> = {
     dashboard:      <DashboardPage onViewAllTransactions={(tab) => setPage(tab === "payin" ? "payin" : "payouts")} isInitialAccount={isInitialAccount} kycStatus={onboardingState.kycStatus} onCompleteKyc={openKycModal} />,
-    wallet:         <WalletPage onAddMoney={() => setPage("wallet-add-money")} />,
-    "wallet-add-money": <AddMoneyPage onBack={() => setPage("wallet")} />,
+    wallet:         <WalletPage balance={walletBalance} onAddMoney={() => setPage("wallet-add-money")} />,
+    "wallet-add-money": <AddMoneyPage currentBalance={walletBalance} onComplete={addedAmount => setWalletBalance(balance => balance + addedAmount)} onBack={() => setPage("wallet")} />,
     "on-off-ramp":  <OnOffRampPage />,
     payin:          <PayinPage />,
     payments:       <PaymentsPage />,
@@ -5930,7 +6323,7 @@ export default function App() {
         <Sidebar active={page} setActive={handlePageChange} onLogout={handleLogout} onAddAccount={addAnotherAccount} />
         <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden">
           <TopNav isDark={isDark} activePage={page} setActivePage={handlePageChange} openSettingsView={openSettingsView} onLogout={handleLogout} onAddAccount={addAnotherAccount} />
-          {PAGES[page]}
+          {pageLoading ? <PageDataSkeleton/> : <PageMotion motionKey={`${page}-${settingsNavigationKey}-${selectedReport}`}>{PAGES[page]}</PageMotion>}
         </div>
 
         {!kycVerified && !kycDismissed && !isInitialAccount && page !== "dashboard" && page !== "on-off-ramp" && (
